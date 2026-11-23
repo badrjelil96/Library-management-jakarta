@@ -1,7 +1,8 @@
-# Detailed Design – Business Rules (DRAFT v0.1)
+# Detailed Design – Business Rules (DRAFT v0.2)
 
 > Owner: Member 3 – Aymane Aoulass (Detailed Designer)
-> Status: **Draft** – values marked `TBD` must be confirmed by the team
+> Status: **Draft v0.2** – values are **proposed defaults** used by the design;
+> the team can change them (see section 8)
 > (requirements from Member 2, database from Member 1).
 
 This document lists the rules the system must enforce. Every coding module
@@ -25,10 +26,10 @@ This document lists the rules the system must enforce. Every coding module
 | ID | Rule | Proposed value |
 |---|---|---|
 | BR-01 | A member can borrow a book only if at least **one copy is available** (`available_copies > 0`). | – |
-| BR-02 | Maximum number of books borrowed at the same time. | Student **3**, Teacher **5** (`TBD`) |
-| BR-03 | Loan period (due date = borrow date + period). | Student **14 days**, Teacher **30 days** (`TBD`) |
-| BR-04 | A member with **unpaid fines** cannot borrow or renew. | `TBD` (blocked if any unpaid fine) |
-| BR-05 | A member with an **overdue loan** cannot borrow a new book until it is returned. | `TBD` |
+| BR-02 | Maximum number of books borrowed at the same time. | Student **3**, Teacher **5** |
+| BR-03 | Loan period (due date = borrow date + period). | Student **14 days**, Teacher **30 days** |
+| BR-04 | A member with **unpaid fines** cannot borrow or renew. | Blocked if any unpaid fine |
+| BR-05 | A member with an **overdue loan** cannot borrow a new book until it is returned. | Blocked |
 | BR-06 | A **disabled** account cannot borrow, renew or reserve. | – |
 | BR-07 | A member cannot borrow **two copies of the same book** at the same time. | – |
 | BR-08 | Borrowing a book **decreases** `available_copies` by 1. | – |
@@ -38,7 +39,7 @@ This document lists the rules the system must enforce. Every coding module
 
 | ID | Rule | Proposed value |
 |---|---|---|
-| RT-01 | A return is recorded by the **librarian** (or by the member, `TBD`). | Librarian `TBD` |
+| RT-01 | A return is recorded by the **librarian** (not by the member). | Librarian only |
 | RT-02 | Returning a book **increases** `available_copies` by 1 and sets `return_date`. | – |
 | RT-03 | If `return_date > due_date`, a **fine** is created automatically (see section 5). | – |
 | RT-04 | If the book has a waiting reservation, the first member in the queue is **notified** (module: Fines & Reservations – Member 4). | – |
@@ -48,7 +49,7 @@ This document lists the rules the system must enforce. Every coding module
 | ID | Rule | Proposed value |
 |---|---|---|
 | RN-01 | A loan can be renewed **online** by the member before the due date. | – |
-| RN-02 | Maximum number of renewals per loan. | **1** renewal (`TBD`) |
+| RN-02 | Maximum number of renewals per loan. | **1** renewal |
 | RN-03 | Renewal extends the due date by one loan period (BR-03). | – |
 | RN-04 | A loan **cannot be renewed** if it is overdue, if the member has unpaid fines, or if another member reserved the book. | – |
 
@@ -56,8 +57,8 @@ This document lists the rules the system must enforce. Every coding module
 
 | ID | Rule | Proposed value |
 |---|---|---|
-| FN-01 | Fine per late day. | **1 MAD / day** (`TBD`) |
-| FN-02 | Maximum fine per loan. | `TBD` (e.g. price of the book) |
+| FN-01 | Fine per late day. | **1 MAD / day** |
+| FN-02 | Maximum fine per loan. | **50 MAD** per loan |
 | FN-03 | Only the librarian can mark a fine as **paid**. | – |
 
 ## 6. Reservation rules (module: Fines & Reservations – Member 4)
@@ -66,7 +67,7 @@ This document lists the rules the system must enforce. Every coding module
 |---|---|---|
 | RS-01 | A member can reserve a book only when **no copy is available**. | – |
 | RS-02 | Reservations are served in **order of creation** (first come, first served). | – |
-| RS-03 | After notification, the member has a limited time to borrow the book, then the reservation expires. | **3 days** (`TBD`) |
+| RS-03 | After notification, the member has a limited time to borrow the book, then the reservation expires. | **3 days** |
 
 ## 7. Loan statuses
 
