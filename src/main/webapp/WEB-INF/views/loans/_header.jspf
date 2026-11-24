@@ -1,0 +1,45 @@
+<%-- Shared head styles and top menu for the loan pages (Member 3). Included with <%@ include %>. --%>
+<style>
+    body { font-family: Arial, sans-serif; margin: 0; color: #222; background: #fafafa; }
+    nav { background: #2f6fed; color: #fff; padding: 10px 24px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    nav a { color: #fff; text-decoration: none; }
+    nav .who { margin-left: auto; opacity: .9; font-size: 14px; }
+    main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 16px 20px; margin-bottom: 16px; }
+    table { border-collapse: collapse; width: 100%; background: #fff; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #f3f3f3; }
+    .table-wrap { overflow-x: auto; }
+    .flash { background: #e7f6ec; border: 1px solid #b7e1c4; padding: 8px 12px; margin: 12px 0; border-radius: 4px; }
+    .error { background: #fdecea; border: 1px solid #f5c2bd; padding: 8px 12px; margin: 12px 0; border-radius: 4px; color: #8a1c13; }
+    .error ul { margin: 0; padding-left: 18px; }
+    .btn { padding: 6px 12px; border: 1px solid #888; border-radius: 4px; background: #fff; cursor: pointer;
+           text-decoration: none; color: #222; font-size: 14px; display: inline-block; }
+    .btn-primary { background: #2f6fed; color: #fff; border-color: #2f6fed; }
+    .btn[disabled] { opacity: .5; cursor: not-allowed; }
+    .status { padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: bold; }
+    .status-ACTIVE { background: #e7f0fe; color: #1d4fb8; }
+    .status-OVERDUE { background: #fdecea; color: #b3261e; }
+    .status-RETURNED { background: #e7f6ec; color: #1e7b3a; }
+    .status-RETURNED_LATE { background: #fff4e0; color: #a35a00; }
+    tr.overdue td { background: #fff7f6; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+    dt { font-weight: bold; }
+    dd { margin: 0; }
+    form.inline { display: inline; }
+    .muted { color: #666; font-size: 14px; }
+</style>
+<nav>
+    <strong>University Library</strong>
+    <a href="${pageContext.request.contextPath}/books">Catalog</a>
+    <c:choose>
+        <c:when test="${sessionScope.currentUser.role == 'LIBRARIAN' or sessionScope.currentUser.role == 'ADMIN'}">
+            <a href="${pageContext.request.contextPath}/admin/returns">Record returns</a>
+        </c:when>
+        <c:otherwise>
+            <a href="${pageContext.request.contextPath}/loans/my">My loans</a>
+            <a href="${pageContext.request.contextPath}/loans/history">History</a>
+        </c:otherwise>
+    </c:choose>
+    <span class="who"><c:out value="${sessionScope.currentUser.fullName}"/> (<c:out value="${sessionScope.currentUser.role}"/>)</span>
+</nav>
