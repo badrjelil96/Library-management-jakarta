@@ -1,7 +1,7 @@
-# Detailed Design – Module Specifications (DRAFT v0.1)
+# Detailed Design – Module Specifications (DRAFT v0.2)
 
 > Owner: Member 3 – Aymane Aoulass (Detailed Designer)
-> Status: **Draft** – based on the survey, the team plan and the proposed
+> Status: **Draft v0.2** – checked against the Requirements Document v1.0 (Member 2), the team plan and the proposed
 > business rules in [01-business-rules.md](01-business-rules.md).
 > Table and column names follow the team plan (`users`, `books`,
 > `borrow_records`, `fines`, `reservations`) and will be aligned with
@@ -178,3 +178,26 @@ flowchart LR
 - **M3 calls** M4: `FineService.createForLateReturn(loan)` and
   `ReservationService.notifyNext(book)`. Until M4 is ready, these are empty
   methods so M3 can be coded and tested on its own.
+
+---
+
+## Traceability to the Requirements Document (Member 2, v1.0)
+
+The Requirements Document assigns **FR-15 to FR-20** to the detailed design
+(Member 3). Each one is covered as follows:
+
+| Requirement | Priority | Covered by | Implemented in |
+|---|---|---|---|
+| FR-15 Borrow if at least one copy is available | High | M3.1, BR-01 | `BorrowService.borrow` |
+| FR-16 Refuse a loan when the borrowing limit is reached | High | M3.1, BR-02 (3 student / 5 teacher) | `BorrowService.checkCanBorrow` |
+| FR-17 Record borrow date and due date | High | M3.1, BR-03 (14 / 30 days) | `BorrowRecord.borrowDate`, `dueDate` |
+| FR-18 Librarian records a return; available copies +1 | High | M3.2, RT-01, RT-02 | `BorrowService.returnLoan`, `/admin/returns` |
+| FR-19 Renew a loan if not reserved by someone else | Medium | M3.3, RN-01 to RN-04 | `BorrowService.renew`, `/loans/my` |
+| FR-20 Member sees borrowing history | Medium | M3.4 | `/loans/history` |
+| NFR-06 A loan is never recorded without updating the stock | – | M3.1, M3.2 (one transaction) | `BorrowService.inTransaction` |
+| NFR-09 Available copies never negative or above total | – | BR-01, RT-02 (row lock) | `BorrowService`, `chk_available` |
+
+Values confirmed by the Requirements Document (section 6): **3 books for
+students, 5 for teachers, 14-day loans.** The teacher loan period (30 days),
+the number of renewals (1) and the fine amount (1 MAD/day, max 50 MAD) are
+still proposals.
