@@ -3,7 +3,7 @@
     <persistence-unit name="libraryPU" transaction-type="RESOURCE_LOCAL">
         <class>edu.library.model.User</class>
         <class>edu.library.model.Book</class>
-        <class>edu.library.model.BorrowRecord</class>
+        <class>edu.library.entity.BorrowRecord</class>
         <properties>
             <property name="jakarta.persistence.jdbc.driver" value="com.mysql.cj.jdbc.Driver"/>
             <property name="jakarta.persistence.jdbc.url"

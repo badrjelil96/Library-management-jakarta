@@ -41,7 +41,7 @@ sequenceDiagram
     participant S as LoanServlet
     participant BS as BorrowService
     participant H as LoanPolicyHooks
-    participant D as BorrowRecordDAO
+    participant D as BorrowRecordDao
     participant DB as MySQL
 
     M->>S: GET /loans/borrow?bookId=1
@@ -58,6 +58,7 @@ sequenceDiagram
         S-->>M: borrow.jsp with error
     else all checks pass
         BS->>DB: BEGIN
+        BS->>DB: SELECT user ... FOR UPDATE, re-check BR-02 and BR-07
         BS->>DB: SELECT book ... FOR UPDATE (lock the row)
         alt available_copies = 0 (BR-01)
             BS->>DB: ROLLBACK

@@ -12,16 +12,21 @@ The project uses four layers. A class only calls the layer directly below it.
 
 | Layer | Package | Responsibility | Example |
 |---|---|---|---|
-| Web | `edu.library.web` | Servlets: read the request, call a service, forward to a JSP | `BookServlet` |
-| View | `src/main/webapp/WEB-INF/views/<module>/` | JSP pages with JSTL; no business logic | `books/list.jsp` |
-| Service | `edu.library.service` | Business rules and validation, transactions | `BookService` |
-| Data access | `edu.library.dao` | JPA queries, one DAO per entity | `BookDAO` |
-| Model | `edu.library.model` | JPA entities mapped to the tables | `Book` |
+| Web | `edu.library.servlet` | Servlets: read the request, call a service, forward to a JSP | `LoanServlet` |
+| View | `src/main/webapp/WEB-INF/views/<module>/` | JSP pages with JSTL; no business logic | `loans/my-loans.jsp` |
+| Service | `edu.library.service` | Business rules and validation, transactions | `BorrowService` |
+| Data access | `edu.library.dao` | JPA queries, one DAO per entity | `BorrowRecordDao` |
+| Entity | `edu.library.entity` | JPA entities mapped to the tables | `BorrowRecord` |
 | Utilities | `edu.library.util` | Shared helpers | `JPAUtil` |
 
-Coding conventions taken from the existing code: services return a
-`List<String>` of error messages (empty list = success); servlets put a
-`flash` message in the session and redirect after a successful POST.
+Packages and names follow `CODING_STANDARDS.md` (Member 4, PR #3). Classes written
+before it still use the old names: `edu.library.model` (`User`, `Book`),
+`edu.library.web` (`BookServlet`, `DbTestServlet`) and `BookDAO`. Their owners
+move them; afterwards only the imports of `User` and `Book` change here.
+
+Conventions taken from the existing code: services return a `List<String>` of
+error messages (empty list = success); servlets put a `flash` message in the
+session and redirect after a successful POST.
 
 ## 2. Entities (model)
 
@@ -102,7 +107,7 @@ classDiagram
         doPost(req, resp)
     }
     class BorrowService {
-        -BorrowRecordDAO dao
+        -BorrowRecordDao dao
         -LoanPolicyHooks hooks
         +borrow(User, Long bookId) List~String~
         +returnLoan(Long loanId) List~String~
@@ -115,7 +120,7 @@ classDiagram
         +maxLoansFor(User) int
         +loanDaysFor(User) int
     }
-    class BorrowRecordDAO {
+    class BorrowRecordDao {
         +findById(Long) BorrowRecord
         +findOpenByUser(Integer userId) List~BorrowRecord~
         +findClosedByUser(Integer userId) List~BorrowRecord~
@@ -145,10 +150,10 @@ classDiagram
     ReturnServlet --> BorrowService
     LoanServlet --> CurrentUser
     ReturnServlet --> CurrentUser
-    BorrowService --> BorrowRecordDAO
+    BorrowService --> BorrowRecordDao
     BorrowService --> LoanPolicyHooks
     NoOpLoanPolicyHooks ..|> LoanPolicyHooks
-    BorrowRecordDAO --> JPAUtil
+    BorrowRecordDao --> JPAUtil
     BorrowService --> JPAUtil : one transaction per borrow/return
 ```
 
@@ -165,7 +170,7 @@ borrowing code changes.
 |---|---|---|---|---|
 | Members & login (M1) | `AuthServlet`, `MemberServlet` *(planned)* | `UserService` *(planned)* | `UserDAO` *(planned)* | `User` |
 | Books (M2) | `BookServlet` | `BookService` | `BookDAO` | `Book` |
-| Borrowing (M3) | `LoanServlet`, `ReturnServlet` | `BorrowService` | `BorrowRecordDAO` | `BorrowRecord` |
+| Borrowing (M3) | `LoanServlet`, `ReturnServlet` | `BorrowService` | `BorrowRecordDao` | `BorrowRecord` |
 | Fines & reservations (M4) | `FineServlet`, `ReservationServlet` *(planned)* | `FineService`, `ReservationService` *(planned)* | `FineDAO`, `ReservationDAO` *(planned)* | `Fine`, `Reservation` *(planned)* |
 | Reports (M5) | `ReportServlet` *(planned)* | `ReportService` *(planned)* | read-only queries | – |
 
@@ -177,7 +182,7 @@ in; Member 1's login stores the `User` in the session attribute
 
 1. **ID types:** `User.id` is `Integer` and `Book.id` is `Long`. The design
    keeps them as they are; `borrow_records.user_id` is `INT` and `book_id` is
-   `BIGINT`. If the team changes `User.id` to `Long`, only `BorrowRecordDAO`
+   `BIGINT`. If the team changes `User.id` to `Long`, only `BorrowRecordDao`
    method signatures change.
 2. **Role values:** the design expects `STUDENT`, `TEACHER`, `LIBRARIAN`
    (an `ADMIN` value is treated like `LIBRARIAN`).

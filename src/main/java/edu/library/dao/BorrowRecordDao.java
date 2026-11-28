@@ -1,7 +1,7 @@
 package edu.library.dao;
 
-import edu.library.model.BorrowRecord;
-import edu.library.model.LoanStatus;
+import edu.library.entity.BorrowRecord;
+import edu.library.entity.LoanStatus;
 import edu.library.util.JPAUtil;
 import jakarta.persistence.EntityManager;
 
@@ -9,11 +9,12 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** Read queries and the daily overdue update for borrow_records. */
-public class BorrowRecordDAO {
+public class BorrowRecordDao {
 
     private static final List<LoanStatus> OPEN = List.of(LoanStatus.ACTIVE, LoanStatus.OVERDUE);
     private static final List<LoanStatus> CLOSED = List.of(LoanStatus.RETURNED, LoanStatus.RETURNED_LATE);
 
+    /** The loan with this id, or null. */
     public BorrowRecord findById(Long id) {
         if (id == null) return null;
         EntityManager em = JPAUtil.createEntityManager();
@@ -64,17 +65,23 @@ public class BorrowRecordDAO {
         }
     }
 
+    /** Number of books the member has now (BR-02). */
     public long countOpenByUser(Integer userId) {
         EntityManager em = JPAUtil.createEntityManager();
         try {
-            return em.createQuery(
-                    "SELECT COUNT(r) FROM BorrowRecord r WHERE r.user.id = :uid AND r.status IN :st", Long.class)
-                    .setParameter("uid", userId)
-                    .setParameter("st", OPEN)
-                    .getSingleResult();
+            return countOpenByUser(em, userId);
         } finally {
             em.close();
         }
+    }
+
+    /** Same count inside the caller's transaction, so it can run under a lock. */
+    public long countOpenByUser(EntityManager em, Integer userId) {
+        return em.createQuery(
+                "SELECT COUNT(r) FROM BorrowRecord r WHERE r.user.id = :uid AND r.status IN :st", Long.class)
+                .setParameter("uid", userId)
+                .setParameter("st", OPEN)
+                .getSingleResult();
     }
 
     /** True if the member keeps a book after its due date (BR-05). */
@@ -97,16 +104,21 @@ public class BorrowRecordDAO {
     public boolean hasOpenLoan(Integer userId, Long bookId) {
         EntityManager em = JPAUtil.createEntityManager();
         try {
-            return em.createQuery(
-                    "SELECT COUNT(r) FROM BorrowRecord r WHERE r.user.id = :uid AND r.book.id = :bid"
-                            + " AND r.status IN :st", Long.class)
-                    .setParameter("uid", userId)
-                    .setParameter("bid", bookId)
-                    .setParameter("st", OPEN)
-                    .getSingleResult() > 0;
+            return hasOpenLoan(em, userId, bookId);
         } finally {
             em.close();
         }
+    }
+
+    /** Same check inside the caller's transaction, so it can run under a lock. */
+    public boolean hasOpenLoan(EntityManager em, Integer userId, Long bookId) {
+        return em.createQuery(
+                "SELECT COUNT(r) FROM BorrowRecord r WHERE r.user.id = :uid AND r.book.id = :bid"
+                        + " AND r.status IN :st", Long.class)
+                .setParameter("uid", userId)
+                .setParameter("bid", bookId)
+                .setParameter("st", OPEN)
+                .getSingleResult() > 0;
     }
 
     /** Sets status OVERDUE on every ACTIVE loan whose due date has passed. Returns the number updated. */

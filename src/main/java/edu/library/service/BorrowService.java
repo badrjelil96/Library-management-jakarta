@@ -1,9 +1,9 @@
 package edu.library.service;
 
-import edu.library.dao.BorrowRecordDAO;
+import edu.library.dao.BorrowRecordDao;
 import edu.library.model.Book;
-import edu.library.model.BorrowRecord;
-import edu.library.model.LoanStatus;
+import edu.library.entity.BorrowRecord;
+import edu.library.entity.LoanStatus;
 import edu.library.model.User;
 import edu.library.util.JPAUtil;
 import jakarta.persistence.EntityManager;
@@ -30,30 +30,35 @@ public class BorrowService {
     public static final int TEACHER_LOAN_DAYS = 30;   // BR-03
     public static final int MAX_RENEWALS = 1;         // RN-02
 
-    private final BorrowRecordDAO dao;
+    private final BorrowRecordDao dao;
     private final LoanPolicyHooks hooks;
     private final Clock clock;
 
+    /** Service with the default DAO, the no-op hooks and the system clock. */
     public BorrowService() {
-        this(new BorrowRecordDAO(), new NoOpLoanPolicyHooks(), Clock.systemDefaultZone());
+        this(new BorrowRecordDao(), new NoOpLoanPolicyHooks(), Clock.systemDefaultZone());
     }
 
-    public BorrowService(BorrowRecordDAO dao, LoanPolicyHooks hooks, Clock clock) {
+    /** Service with custom collaborators (hooks of Member 4, or a fixed clock in tests). */
+    public BorrowService(BorrowRecordDao dao, LoanPolicyHooks hooks, Clock clock) {
         this.dao = dao;
         this.hooks = hooks;
         this.clock = clock;
     }
 
+    /** Current date from the injected clock. */
     public LocalDate today() {
         return LocalDate.now(clock);
     }
 
     // ------------------------------------------------------------------ roles
 
+    /** True for teachers, who have a higher limit and a longer loan period. */
     public static boolean isTeacher(User u) {
         return u != null && "TEACHER".equalsIgnoreCase(u.getRole());
     }
 
+    /** True for librarians and admins. */
     public static boolean isLibrarian(User u) {
         return u != null && ("LIBRARIAN".equalsIgnoreCase(u.getRole()) || "ADMIN".equalsIgnoreCase(u.getRole()));
     }
@@ -63,14 +68,17 @@ public class BorrowService {
         return u != null && ("STUDENT".equalsIgnoreCase(u.getRole()) || isTeacher(u));
     }
 
+    /** Maximum number of open loans for this member (BR-02). */
     public int maxLoansFor(User u) {
         return isTeacher(u) ? TEACHER_MAX_LOANS : STUDENT_MAX_LOANS;
     }
 
+    /** Loan period in days for this member (BR-03). */
     public int loanDaysFor(User u) {
         return isTeacher(u) ? TEACHER_LOAN_DAYS : STUDENT_LOAN_DAYS;
     }
 
+    /** Due date of a loan starting today. */
     public LocalDate dueDateFor(User u) {
         return today().plusDays(loanDaysFor(u));
     }
@@ -122,6 +130,22 @@ public class BorrowService {
 
         return inTransaction(em -> {
             List<String> errs = new ArrayList<>();
+            // Lock the member first and re-check the per-member rules: two requests sent at the
+            // same moment by one member must not both pass the limit check above.
+            User managedUser = em.find(User.class, user.getId(), LockModeType.PESSIMISTIC_WRITE);
+            if (managedUser == null) {
+                errs.add("Member account not found.");
+                return errs;
+            }
+            int max = maxLoansFor(managedUser);
+            if (dao.countOpenByUser(em, managedUser.getId()) >= max) {
+                errs.add("Borrowing limit reached (" + max + " books).");                         // BR-02
+                return errs;
+            }
+            if (dao.hasOpenLoan(em, managedUser.getId(), bookId)) {
+                errs.add("You already borrowed this book.");                                      // BR-07
+                return errs;
+            }
             // Lock the book row so two members cannot take the last copy at the same time.
             Book book = em.find(Book.class, bookId, LockModeType.PESSIMISTIC_WRITE);
             if (book == null) {
@@ -130,11 +154,6 @@ public class BorrowService {
             }
             if (book.getAvailableCopies() <= 0) {
                 errs.add("No copy available – you can reserve it.");                              // BR-01
-                return errs;
-            }
-            User managedUser = em.find(User.class, user.getId());
-            if (managedUser == null) {
-                errs.add("Member account not found.");
                 return errs;
             }
             book.setAvailableCopies(book.getAvailableCopies() - 1);                               // BR-08
@@ -159,7 +178,10 @@ public class BorrowService {
                 errs.add("Loan already returned.");
                 return errs;
             }
-            Book book = em.find(Book.class, loan.getBook().getId(), LockModeType.PESSIMISTIC_WRITE);
+            // The loan query already loaded the book, maybe without a lock: re-read it under a lock,
+            // otherwise two returns at the same moment could overwrite each other's copy count.
+            Book book = loan.getBook();
+            em.refresh(book, LockModeType.PESSIMISTIC_WRITE);
             LocalDate today = today();
             loan.setReturnDate(today);                                                            // RT-02
             loan.setStatus(loan.daysLate(today) > 0 ? LoanStatus.RETURNED_LATE : LoanStatus.RETURNED);
@@ -200,10 +222,12 @@ public class BorrowService {
         return null;
     }
 
+    /** True if the member can renew this loan now. */
     public boolean canRenew(User user, BorrowRecord loan) {
         return renewBlocker(user, loan) == null;
     }
 
+    /** Extends the due date by one loan period; returns the errors, empty on success. */
     public List<String> renew(User user, Long loanId) {
         List<String> errors = new ArrayList<>();
         String blocker = renewBlocker(user, dao.findById(loanId));
@@ -214,7 +238,11 @@ public class BorrowService {
         return inTransaction(em -> {
             List<String> errs = new ArrayList<>();
             BorrowRecord loan = em.find(BorrowRecord.class, loanId, LockModeType.PESSIMISTIC_WRITE);
-            if (loan.getRenewCount() >= MAX_RENEWALS) {      // re-check inside the lock
+            if (!loan.isOpen()) {                            // re-check inside the lock
+                errs.add("This book was already returned.");
+                return errs;
+            }
+            if (loan.getRenewCount() >= MAX_RENEWALS) {
                 errs.add("Already renewed.");
                 return errs;
             }
@@ -226,24 +254,29 @@ public class BorrowService {
 
     // ------------------------------------------------------------------ lists (M3.4, M3.5)
 
+    /** Open loans of the member, after updating overdue statuses. */
     public List<BorrowRecord> myActiveLoans(User user) {
         markOverdueLoans();
         return dao.findOpenByUser(user.getId());
     }
 
+    /** Returned loans of the member, most recent first. */
     public List<BorrowRecord> myHistory(User user) {
         return dao.findClosedByUser(user.getId());
     }
 
+    /** All open loans, optionally filtered by member name. */
     public List<BorrowRecord> openLoans(String memberSearch) {
         markOverdueLoans();
         return dao.findOpen(memberSearch);
     }
 
+    /** Number of books the member has now. */
     public long openLoanCount(User user) {
         return dao.countOpenByUser(user.getId());
     }
 
+    /** The loan with this id, or null. */
     public BorrowRecord findLoan(Long id) {
         return dao.findById(id);
     }

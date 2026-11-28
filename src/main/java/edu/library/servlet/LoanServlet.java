@@ -1,7 +1,7 @@
-package edu.library.web;
+package edu.library.servlet;
 
 import edu.library.model.Book;
-import edu.library.model.BorrowRecord;
+import edu.library.entity.BorrowRecord;
 import edu.library.model.User;
 import edu.library.service.BookService;
 import edu.library.service.BorrowService;

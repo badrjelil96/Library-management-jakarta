@@ -1,4 +1,4 @@
-package edu.library.web;
+package edu.library.servlet;
 
 import edu.library.model.User;
 import edu.library.util.CurrentUser;
