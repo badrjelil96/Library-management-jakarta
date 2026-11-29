@@ -23,6 +23,17 @@
     <dt>Available copies</dt><dd>${book.availableCopies}</dd>
     <dt>Borrowed copies</dt><dd>${book.borrowedCopies}</dd>
 </dl>
-<p><a class="btn" href="${pageContext.request.contextPath}/books">&larr; Back to list</a></p>
+<p>
+    <a class="btn" href="${pageContext.request.contextPath}/books">&larr; Back to list</a>
+    <%-- Borrow button (Member 3 – Borrow & Return module) --%>
+    <c:if test="${sessionScope.currentUser.role == 'STUDENT' or sessionScope.currentUser.role == 'TEACHER'}">
+        <c:choose>
+            <c:when test="${book.availableCopies > 0}">
+                <a class="btn" href="${pageContext.request.contextPath}/loans/borrow?bookId=${book.id}">Borrow this book</a>
+            </c:when>
+            <c:otherwise><span>No copy available</span></c:otherwise>
+        </c:choose>
+    </c:if>
+</p>
 </body>
 </html>

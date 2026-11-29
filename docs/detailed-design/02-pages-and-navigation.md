@@ -16,7 +16,7 @@ flowchart TD
     Register["Register /register"] --> Login
 
     Home --> Catalog["Book catalog /books"]
-    Catalog --> Detail["Book details /books/view?id="]
+    Catalog --> Detail["Book details /books?action=view"]
     Detail -->|copy available| Borrow["Confirm borrow /loans/borrow"]
     Detail -->|no copy| Reserve["Reserve /reservations/new"]
     Home --> MyLoans["My loans /loans/my"]
@@ -46,11 +46,11 @@ require a logged-in user (checked by an authentication filter).
 | P2 | Register | `/register` | `register.jsp` | Everyone | Members (M1) |
 | P3 | Member dashboard | `/home` | `home.jsp` | Student, Teacher | Members (M1) |
 | P4 | Book catalog | `/books` | `books/list.jsp` | All logged in | Books (M2) |
-| P5 | Book details | `/books/view` | `books/view.jsp` | All logged in | Books (M2) |
+| P5 | Book details | `/books?action=view&id=` | `books/details.jsp` | All logged in | Books (M2) |
 | P6 | Confirm borrow | `/loans/borrow` | `loans/borrow.jsp` | Student, Teacher | **Borrowing (M3)** |
 | P7 | My loans | `/loans/my` | `loans/my-loans.jsp` | Student, Teacher | **Borrowing (M3)** |
 | P8 | Borrow history | `/loans/history` | `loans/history.jsp` | Student, Teacher | **Borrowing (M3)** |
-| P9 | Record a return | `/admin/returns` | `admin/returns.jsp` | Librarian | **Borrowing (M3)** |
+| P9 | Record a return | `/admin/returns` | `loans/returns.jsp` | Librarian | **Borrowing (M3)** |
 | P10 | Reserve a book | `/reservations/new` | `reservations/new.jsp` | Student, Teacher | Reservations (M4) |
 | P11 | My fines | `/fines/my` | `fines/my-fines.jsp` | Student, Teacher | Fines (M4) |
 | P12 | Librarian dashboard | `/admin` | `admin/dashboard.jsp` | Librarian | Members (M1) |
@@ -112,7 +112,7 @@ already borrowed this book (BR-07).
 ### P8 Borrow history
 
 Same table as P7, but lists all **returned** loans with the return date and
-any fine. It supports a filter by date.
+the days late. The fine amount is added with Member 4's module.
 
 ### P9 Record a return (Librarian)
 
@@ -125,8 +125,8 @@ any fine. It supports a filter by date.
 ├───────────────┼───────────┼────────────┼─────────┼───────────┤
 │ Java in Depth │ ayman     │ 15/11/2026 │ 8 days  │ [Return]  │
 └───────────────┴───────────┴────────────┴─────────┴───────────┘
-  After [Return]: "Book returned. Late by 8 days – fine of 8 MAD
-  created." The book's available copies go up by 1.
+  After [Return]: "Book returned, late by 8 day(s)." Member 4's
+  module then creates the fine. The book's available copies go up by 1.
 ```
 
 ---

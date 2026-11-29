@@ -4,6 +4,10 @@
 > Status: **Draft v0.2** – values are **proposed defaults** used by the design;
 > the team can change them (see section 8)
 > (requirements from Member 2, database from Member 1).
+>
+> **Not enforced by the code yet:** BR-06 (needs an `active` column in `users`,
+> Member 1). BR-04, BR-09, RT-03, RT-04 and the fine/reservation parts of RN-04
+> are called through `LoanPolicyHooks` but do nothing until Member 4 implements it.
 
 This document lists the rules the system must enforce. Every coding module
 (members, books, borrowing, fines, reports) follows these rules, and the tester
@@ -86,12 +90,12 @@ ACTIVE ──(return on time)──────────▶ RETURNED
 These answers are needed before the detailed design can be finalized.
 
 **For Member 2 (Requirements) – Othman**
-1. What are the borrowing limits for students and teachers (BR-02)?
-2. What is the loan period (BR-03) and how many renewals are allowed (RN-02)?
-3. Does the survey show that members want to return books themselves online, or only at the desk (RT-01)?
+1. Limits: the Requirements Document (section 6) **suggests** 3 / 5 books; the team must still confirm (BR-02).
+2. Loan period: it suggests 14 days and says teachers get longer (1.3) without a number; is 30 days right (BR-03)? How many renewals (RN-02)?
+3. Answered by FR-18: the librarian records the return (RT-01).
 
 **For Member 1 (System design / database) – Badr**
-4. Will `books` have one row per title with a counter (`total_copies`, `available_copies`), or one row per physical copy (`book_copies` table)?
+4. Answered by `database/books.sql` (Member 2): one row per title with counters.
 5. Which columns will `borrow_records` have? Proposal:
    `id, user_id, book_id, borrow_date, due_date, return_date, renew_count, status`.
 6. `database/library_db.sql` is still empty – when will the first version be pushed?
