@@ -1,0 +1,9 @@
+Delete these files from the repository (they are replaced by the new ones):
+  src/main/java/edu/library/dao/BookDAO.java            -> replaced by BookDao.java
+  src/main/java/edu/library/web/BookServlet.java        -> replaced by servlet/BookServlet.java
+
+Upload these files:
+  src/main/java/edu/library/dao/BookDao.java
+  src/main/java/edu/library/service/BookService.java    (replaces the old one)
+  src/main/java/edu/library/servlet/BookServlet.java
+  src/main/webapp/WEB-INF/views/books/list.jsp          (replaces the old one)
