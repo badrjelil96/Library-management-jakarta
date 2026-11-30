@@ -1,6 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" %>
 <%
-  if (session.getAttribute("user") == null) {
+  if (session.getAttribute("currentUser") == null) {
       response.sendRedirect("login");
       return;
   }
@@ -9,8 +9,8 @@
 <html>
 <head><title>Dashboard</title></head>
 <body>
-  <h2>Welcome, ${sessionScope.user.fullName}</h2>
-  <p>Role: ${sessionScope.user.role}</p>
+  <h2>Welcome, ${sessionScope.currentUser.fullName}</h2>
+  <p>Role: ${sessionScope.currentUser.role}</p>
   <a href="logout">Log out</a>
 </body>
 </html>

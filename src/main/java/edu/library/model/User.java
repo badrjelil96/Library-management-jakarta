@@ -25,4 +25,5 @@ public class User {
     public String getEmail() { return email; }
     public String getRole() { return role; }
     public String getStatus() { return status; }
+    public boolean isActive() { return "ACTIVE".equals(status); }
 }

@@ -24,7 +24,7 @@ public class LoginServlet extends HttpServlet {
         User user = new UserDao().findByUsername(username);
         if (user != null && "ACTIVE".equals(user.getStatus())
                 && PasswordUtil.verify(password, user.getPasswordHash())) {
-            req.getSession().setAttribute("user", user);
+            req.getSession().setAttribute("currentUser", user);
             resp.sendRedirect(req.getContextPath() + "/dashboard.jsp");
         } else {
             req.setAttribute("error", "Wrong username or password");
