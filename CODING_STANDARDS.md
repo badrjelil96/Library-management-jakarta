@@ -1,13 +1,11 @@
 # Coding Standards
 
 ## Package structure
-
-```
 edu.library
-├── entity    JPA classes (User, Book, BorrowRecord, Fine, Reservation)
+├── model     JPA classes (User, Book, BorrowRecord, Fine, Reservation)
 ├── dao       database access (BookDao, FineDao ...)
 ├── service   business logic (FineService, BorrowService ...)
-├── servlet   web controllers (FineServlet ...)
+├── web       servlets (FineServlet ...)
 └── util      shared helpers (JPAUtil ...)
 ```
 
