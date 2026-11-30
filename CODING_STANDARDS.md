@@ -19,7 +19,7 @@ JSP pages go in `src/main/webapp/WEB-INF/views/<module>/`
 - Methods and variables: camelCase (`calculateFine`)
 - Constants: UPPER_SNAKE_CASE (`FINE_PER_DAY`)
 - Database tables and columns: snake_case (`borrow_records`, `due_date`)
-- Servlets end with `Servlet`, services with `Service`, DAOs with `Dao`
+- Servlets end with  `Servlet`, services with `Service`, DAOs with `Dao`
 
 ## Comments
 
