@@ -1,7 +1,5 @@
-package edu.library.entity;
+package edu.library.model;
 
-import edu.library.model.Book;
-import edu.library.model.User;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;

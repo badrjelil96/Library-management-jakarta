@@ -38,8 +38,8 @@ Common conventions:
 |---|---|
 | Who | Visitor |
 | Inputs | `username`, `password` |
-| Checks | User exists · password matches hash · account `active = true` |
-| Result | Session attribute `currentUser` set → redirect to `/home` (Student/Teacher) or `/admin` (Librarian). Logout invalidates the session → `/login` |
+| Checks | User exists · password matches hash · account `status = 'ACTIVE'` |
+| Result | Session attribute `currentUser` set → redirect to `/dashboard.jsp`. Logout invalidates the session → `/login` |
 | Errors | "Wrong username or password" (same message for both cases) · "Account disabled, contact the library" |
 
 ### M1.3 Manage members (Librarian)
@@ -78,7 +78,7 @@ Common conventions:
 |---|---|
 | Who | STUDENT, TEACHER |
 | Inputs | `bookId` (from the book details page) |
-| Checks (in this order) | 1. Account active (BR-06, *pending Member 1*) · 2. No unpaid fine (BR-04) · 3. No overdue loan (BR-05) · 4. Active loans < limit: 3 Student / 5 Teacher (BR-02) · 5. Member does not already have this book (BR-07) · 6. `available_copies > 0` (BR-01) · 7. If an active reservation exists for this book, it must belong to this member (BR-09) |
+| Checks (in this order) | 1. Account active, `status = 'ACTIVE'` (BR-06) · 2. No unpaid fine (BR-04) · 3. No overdue loan (BR-05) · 4. Active loans < limit: 3 Student / 5 Teacher (BR-02) · 5. Member does not already have this book (BR-07) · 6. `available_copies > 0` (BR-01) · 7. If an active reservation exists for this book, it must belong to this member (BR-09) |
 | Result | **In one transaction:** insert `borrow_records` (`borrow_date = today`, `due_date = today + 14 / 30 days`, `renew_count = 0`, `status = ACTIVE`) · `books.available_copies − 1` · if the member had a reservation for this book → reservation `status = FULFILLED`. Redirect to `/loans/my` with "Borrowed. Due date: dd/MM/yyyy" |
 | Errors | "Your account is disabled" · "You have unpaid fines" · "Return your overdue book first" · "Borrowing limit reached (3)" · "You already borrowed this book" · "No copy available – you can reserve it" · "This copy is reserved for another member" |
 

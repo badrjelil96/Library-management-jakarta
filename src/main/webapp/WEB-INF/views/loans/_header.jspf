@@ -30,7 +30,7 @@
     .muted { color: #666; font-size: 14px; }
 </style>
 <nav>
-    <strong>University Library</strong>
+    <a href="${pageContext.request.contextPath}/dashboard.jsp"><strong>University Library</strong></a>
     <a href="${pageContext.request.contextPath}/books">Catalog</a>
     <c:choose>
         <c:when test="${sessionScope.currentUser.role == 'LIBRARIAN' or sessionScope.currentUser.role == 'ADMIN'}">
@@ -42,4 +42,5 @@
         </c:otherwise>
     </c:choose>
     <span class="who"><c:out value="${sessionScope.currentUser.fullName}"/> (<c:out value="${sessionScope.currentUser.role}"/>)</span>
+    <a href="${pageContext.request.contextPath}/logout">Log out</a>
 </nav>
