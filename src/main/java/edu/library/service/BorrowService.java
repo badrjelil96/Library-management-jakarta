@@ -2,8 +2,8 @@ package edu.library.service;
 
 import edu.library.dao.BorrowRecordDao;
 import edu.library.model.Book;
-import edu.library.entity.BorrowRecord;
-import edu.library.entity.LoanStatus;
+import edu.library.model.BorrowRecord;
+import edu.library.model.LoanStatus;
 import edu.library.model.User;
 import edu.library.util.JPAUtil;
 import jakarta.persistence.EntityManager;
@@ -103,6 +103,10 @@ public class BorrowService {
             errors.add("Book not found.");
             return errors;
         }
+        if (!isActiveNow(user)) {
+            errors.add("Your account is disabled. Please contact the library.");                   // BR-06
+            return errors;
+        }
         Integer uid = user.getId();
         if (hooks.hasUnpaidFines(uid)) {
             errors.add("You have unpaid fines. Please pay them at the library desk first.");        // BR-04
@@ -135,6 +139,11 @@ public class BorrowService {
             User managedUser = em.find(User.class, user.getId(), LockModeType.PESSIMISTIC_WRITE);
             if (managedUser == null) {
                 errs.add("Member account not found.");
+                return errs;
+            }
+            // The session copy of the user may be old: the librarian can disable an account after login.
+            if (!managedUser.isActive()) {
+                errs.add("Your account is disabled. Please contact the library.");                // BR-06
                 return errs;
             }
             int max = maxLoansFor(managedUser);
@@ -212,6 +221,7 @@ public class BorrowService {
         if (user == null || loan == null || !loan.getUser().getId().equals(user.getId())) {
             return "Loan not found.";
         }
+        if (!loan.getUser().isActive()) return "Your account is disabled. Please contact the library."; // BR-06
         if (!loan.isOpen()) return "This book was already returned.";
         if (loan.isOverdue(today())) return "Loan is overdue – it cannot be renewed.";
         if (loan.getRenewCount() >= MAX_RENEWALS) return "Already renewed.";
@@ -287,6 +297,17 @@ public class BorrowService {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** Reads the account status from the database: the session copy may be older (BR-06). */
+    private boolean isActiveNow(User user) {
+        EntityManager em = JPAUtil.createEntityManager();
+        try {
+            User current = em.find(User.class, user.getId());
+            return current != null && current.isActive();
+        } finally {
+            em.close();
+        }
+    }
 
     /** Runs the work in one transaction; rolls back when it returns errors or throws. */
     private List<String> inTransaction(Function<EntityManager, List<String>> work) {

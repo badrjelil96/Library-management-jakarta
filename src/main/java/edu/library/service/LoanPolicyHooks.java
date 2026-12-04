@@ -1,6 +1,6 @@
 package edu.library.service;
 
-import edu.library.entity.BorrowRecord;
+import edu.library.model.BorrowRecord;
 
 /**
  * Connection point between Borrowing (Member 3) and Fines & Reservations (Member 4).

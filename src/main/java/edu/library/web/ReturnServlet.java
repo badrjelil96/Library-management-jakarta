@@ -1,4 +1,4 @@
-package edu.library.servlet;
+package edu.library.web;
 
 import edu.library.model.User;
 import edu.library.service.BorrowService;

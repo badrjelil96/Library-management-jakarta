@@ -1,7 +1,7 @@
 package edu.library.dao;
 
-import edu.library.entity.BorrowRecord;
-import edu.library.entity.LoanStatus;
+import edu.library.model.BorrowRecord;
+import edu.library.model.LoanStatus;
 import edu.library.util.JPAUtil;
 import jakarta.persistence.EntityManager;
 

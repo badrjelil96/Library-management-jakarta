@@ -12,17 +12,19 @@ The project uses four layers. A class only calls the layer directly below it.
 
 | Layer | Package | Responsibility | Example |
 |---|---|---|---|
-| Web | `edu.library.servlet` | Servlets: read the request, call a service, forward to a JSP | `LoanServlet` |
+| Web | `edu.library.web` | Servlets: read the request, call a service, forward to a JSP | `LoanServlet` |
 | View | `src/main/webapp/WEB-INF/views/<module>/` | JSP pages with JSTL; no business logic | `loans/my-loans.jsp` |
 | Service | `edu.library.service` | Business rules and validation, transactions | `BorrowService` |
 | Data access | `edu.library.dao` | JPA queries, one DAO per entity | `BorrowRecordDao` |
-| Entity | `edu.library.entity` | JPA entities mapped to the tables | `BorrowRecord` |
+| Model | `edu.library.model` | JPA entities mapped to the tables | `BorrowRecord` |
 | Utilities | `edu.library.util` | Shared helpers | `JPAUtil` |
 
-Packages and names follow `CODING_STANDARDS.md` (Member 4, PR #3). Classes written
-before it still use the old names: `edu.library.model` (`User`, `Book`),
-`edu.library.web` (`BookServlet`, `DbTestServlet`) and `BookDAO`. Their owners
-move them; afterwards only the imports of `User` and `Book` change here.
+Packages and names follow `CODING_STANDARDS.md` as updated by Member 4 in PR #5
+(`model`, `dao`, `service`, `web`, `util`; DAO classes end with `Dao`).
+
+There is one database helper, `JPAUtil`. It reads the database user and
+password from the environment variables `DB_USER` and `DB_PASSWORD`, so no
+password is stored in the repository.
 
 Conventions taken from the existing code: services return a `List<String>` of
 error messages (empty list = success); servlets put a `flash` message in the
@@ -36,8 +38,12 @@ classDiagram
     class User {
         Integer id
         String username
+        String passwordHash
         String fullName
+        String email
         String role  %% STUDENT / TEACHER / LIBRARIAN
+        String status  %% ACTIVE or disabled
+        isActive() boolean
     }
     class Book {
         Long id
@@ -168,10 +174,10 @@ borrowing code changes.
 
 | Module | Servlet | Service | DAO | Entity |
 |---|---|---|---|---|
-| Members & login (M1) | `AuthServlet`, `MemberServlet` *(planned)* | `UserService` *(planned)* | `UserDAO` *(planned)* | `User` |
+| Members & login (M1) | `LoginServlet`, `LogoutServlet`, `SetupServlet`; `MemberServlet` *(planned)* | `UserService` *(planned)* | `UserDao` | `User` |
 | Books (M2) | `BookServlet` | `BookService` | `BookDAO` | `Book` |
 | Borrowing (M3) | `LoanServlet`, `ReturnServlet` | `BorrowService` | `BorrowRecordDao` | `BorrowRecord` |
-| Fines & reservations (M4) | `FineServlet`, `ReservationServlet` *(planned)* | `FineService`, `ReservationService` *(planned)* | `FineDAO`, `ReservationDAO` *(planned)* | `Fine`, `Reservation` *(planned)* |
+| Fines & reservations (M4) | `FineServlet`, `ReservationServlet` *(planned)* | `FineService`, `ReservationService` *(planned)* | `FineDao`, `ReservationDao` *(planned)* | `Fine`, `Reservation` *(planned)* |
 | Reports (M5) | `ReportServlet` *(planned)* | `ReportService` *(planned)* | read-only queries | – |
 
 Shared: `JPAUtil` (one `EntityManagerFactory`), `CurrentUser` (who is logged

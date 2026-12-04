@@ -5,9 +5,10 @@
 > the team can change them (see section 8)
 > (requirements from Member 2, database from Member 1).
 >
-> **Not enforced by the code yet:** BR-06 (needs an `active` column in `users`,
-> Member 1). BR-04, BR-09, RT-03, RT-04 and the fine/reservation parts of RN-04
-> are called through `LoanPolicyHooks` but do nothing until Member 4 implements it.
+> **Not enforced by the code yet:** BR-04, BR-09, RT-03, RT-04 and the
+> fine/reservation parts of RN-04 are called through `LoanPolicyHooks` but do
+> nothing until Member 4 implements it. BR-06 uses `users.status = 'ACTIVE'`
+> from Member 1's login module.
 
 This document lists the rules the system must enforce. Every coding module
 (members, books, borrowing, fines, reports) follows these rules, and the tester

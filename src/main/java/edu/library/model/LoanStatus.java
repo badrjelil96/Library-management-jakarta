@@ -1,4 +1,4 @@
-package edu.library.entity;
+package edu.library.model;
 
 /** Status of a borrow record (see docs/detailed-design/01-business-rules.md, section 7). */
 public enum LoanStatus {

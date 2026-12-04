@@ -1,6 +1,6 @@
 package edu.library.service;
 
-import edu.library.entity.BorrowRecord;
+import edu.library.model.BorrowRecord;
 
 /** Default hooks used until the Fines & Reservations module (Member 4) is merged: no fines, no reservations. */
 public class NoOpLoanPolicyHooks implements LoanPolicyHooks {
