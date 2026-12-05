@@ -1,6 +1,6 @@
 package edu.library.service;
 
-import edu.library.dao.BookDAO;
+import edu.library.dao.BookDao;
 import edu.library.model.Book;
 
 import java.util.ArrayList;
@@ -9,7 +9,7 @@ import java.util.List;
 /** Business rules for books (see Requirements Document, section 5). */
 public class BookService {
 
-    private final BookDAO dao = new BookDAO();
+    private final BookDao dao = new BookDao();
 
     /** Returns a list of error messages; empty list = valid. */
     public List<String> validate(Book b) {
