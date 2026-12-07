@@ -13,7 +13,7 @@ public class SetupServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         resp.setContentType("text/plain;charset=UTF-8");
         UserDao dao = new UserDao();
-        User admin = dao.findByUsername("admin");
+        User admin = dao.findByUsername("student1");
         if (admin != null && "CHANGE_ME".equals(admin.getPasswordHash())) {
             dao.updatePasswordHash(admin.getId(), PasswordUtil.hash("admin123"));
             resp.getWriter().println("Admin password set to: admin123");
