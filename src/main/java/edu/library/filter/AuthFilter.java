@@ -17,6 +17,7 @@ public class AuthFilter implements Filter {
         String path = req.getRequestURI().substring(req.getContextPath().length());
 
         if (path.equals("/login") || path.equals("/login.jsp") || path.equals("/logout")
+                || path.equals("/register") || path.equals("/setup")
                 || path.startsWith("/assets/")) {
             chain.doFilter(rq, rs);
             return;

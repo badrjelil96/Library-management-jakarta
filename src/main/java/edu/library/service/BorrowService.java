@@ -34,9 +34,9 @@ public class BorrowService {
     private final LoanPolicyHooks hooks;
     private final Clock clock;
 
-    /** Service with the default DAO, the no-op hooks and the system clock. */
+    /** Service with the default DAO, the fines/reservations hooks and the system clock. */
     public BorrowService() {
-        this(new BorrowRecordDao(), new NoOpLoanPolicyHooks(), Clock.systemDefaultZone());
+        this(new BorrowRecordDao(), new LibraryPolicyHooks(), Clock.systemDefaultZone());
     }
 
     /** Service with custom collaborators (hooks of Member 4, or a fixed clock in tests). */
@@ -132,7 +132,7 @@ public class BorrowService {
         List<String> errors = checkCanBorrow(user, bookId);
         if (!errors.isEmpty()) return errors;
 
-        return inTransaction(em -> {
+        List<String> result = inTransaction(em -> {
             List<String> errs = new ArrayList<>();
             // Lock the member first and re-check the per-member rules: two requests sent at the
             // same moment by one member must not both pass the limit check above.
@@ -169,6 +169,8 @@ public class BorrowService {
             em.persist(new BorrowRecord(managedUser, book, today(), dueDateFor(user)));
             return errs;
         });
+        if (result.isEmpty()) hooks.onBorrowed(bookId, user.getId());                           // reservation fulfilled
+        return result;
     }
 
     // ------------------------------------------------------------------ return (M3.2)

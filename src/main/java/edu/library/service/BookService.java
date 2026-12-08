@@ -70,6 +70,8 @@ public class BookService {
             errors.add("Book not found.");
         } else if (book.getBorrowedCopies() > 0) {
             errors.add("Cannot delete: " + book.getBorrowedCopies() + " copy(ies) are currently borrowed.");
+        } else if (dao.hasHistory(id)) {
+            errors.add("Cannot delete: this book has loan or reservation history. Set its copies to 0 instead.");
         } else {
             dao.delete(id);
         }

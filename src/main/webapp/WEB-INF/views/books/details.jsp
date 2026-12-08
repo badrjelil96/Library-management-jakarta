@@ -1,39 +1,39 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><c:out value="${book.title}"/></title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 24px; max-width: 520px; }
-        dt { font-weight: bold; margin-top: 10px; }
-        dd { margin: 0; }
-        .btn { padding: 8px 14px; border: 1px solid #888; border-radius: 4px; text-decoration: none; color: #222; }
-    </style>
-</head>
-<body>
-<h1><c:out value="${book.title}"/></h1>
-<dl>
-    <dt>Author</dt><dd><c:out value="${book.author}"/></dd>
-    <dt>ISBN</dt><dd><c:out value="${book.isbn}"/></dd>
-    <dt>Category</dt><dd><c:out value="${book.category}"/></dd>
-    <dt>Total copies</dt><dd>${book.totalCopies}</dd>
-    <dt>Available copies</dt><dd>${book.availableCopies}</dd>
-    <dt>Borrowed copies</dt><dd>${book.borrowedCopies}</dd>
-</dl>
-<p>
-    <a class="btn" href="${pageContext.request.contextPath}/books">&larr; Back to list</a>
-    <%-- Borrow button (Member 3 – Borrow & Return module) --%>
-    <c:if test="${sessionScope.currentUser.role == 'STUDENT' or sessionScope.currentUser.role == 'TEACHER'}">
-        <c:choose>
-            <c:when test="${book.availableCopies > 0}">
-                <a class="btn" href="${pageContext.request.contextPath}/loans/borrow?bookId=${book.id}">Borrow this book</a>
-            </c:when>
-            <c:otherwise><span>No copy available</span></c:otherwise>
-        </c:choose>
-    </c:if>
-</p>
-</body>
-</html>
+<% request.setAttribute("pageTitle", "Book details"); request.setAttribute("active", "books"); %>
+<%@ include file="/WEB-INF/views/_top.jspf" %>
+<div class="loans">
+<c:set var="isStaff" value="${sessionScope.currentUser.role == 'LIBRARIAN' or sessionScope.currentUser.role == 'ADMIN'}"/>
+<div class="card" style="max-width:640px">
+    <h2 style="margin-top:0"><c:out value="${book.title}"/></h2>
+    <dl>
+        <dt>Author</dt><dd><c:out value="${book.author}"/></dd>
+        <dt>ISBN</dt><dd><c:out value="${book.isbn}"/></dd>
+        <dt>Category</dt><dd><c:out value="${book.category}"/></dd>
+        <dt>Total copies</dt><dd>${book.totalCopies}</dd>
+        <dt>Available</dt><dd>${book.availableCopies}</dd>
+        <dt>Borrowed</dt><dd>${book.borrowedCopies}</dd>
+    </dl>
+    <p style="margin-bottom:0">
+        <a class="btn btn-light" href="${pageContext.request.contextPath}/books">&larr; Back to list</a>
+        <c:if test="${not isStaff}">
+            <c:choose>
+                <c:when test="${book.availableCopies > 0}">
+                    <a class="btn" href="${pageContext.request.contextPath}/loans/borrow?bookId=${book.id}">Borrow this book</a>
+                </c:when>
+                <c:otherwise>
+                    <form class="inline" method="post" action="${pageContext.request.contextPath}/reservations">
+                        <input type="hidden" name="action" value="reserve">
+                        <input type="hidden" name="bookId" value="${book.id}">
+                        <button class="btn" type="submit">No copy available – Reserve</button>
+                    </form>
+                </c:otherwise>
+            </c:choose>
+        </c:if>
+        <c:if test="${isStaff}">
+            <a class="btn" href="${pageContext.request.contextPath}/books?action=edit&id=${book.id}">Edit</a>
+        </c:if>
+    </p>
+</div>
+</div>
+<%@ include file="/WEB-INF/views/_bottom.jspf" %>

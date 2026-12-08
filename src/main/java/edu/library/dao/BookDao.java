@@ -42,6 +42,20 @@ public class BookDao {
     }
 
     /** Deletes the book with this id; does nothing if it does not exist. */
+    /** True if loans or reservations point to this book (it must then be kept for the history). */
+    public boolean hasHistory(Long id) {
+        EntityManager em = JPAUtil.createEntityManager();
+        try {
+            long loans = em.createQuery("SELECT COUNT(r) FROM BorrowRecord r WHERE r.book.id = :b", Long.class)
+                    .setParameter("b", id).getSingleResult();
+            long reservations = em.createQuery("SELECT COUNT(r) FROM Reservation r WHERE r.book.id = :b", Long.class)
+                    .setParameter("b", id).getSingleResult();
+            return loans + reservations > 0;
+        } finally {
+            em.close();
+        }
+    }
+
     public void delete(Long id) {
         EntityManager em = JPAUtil.createEntityManager();
         try {

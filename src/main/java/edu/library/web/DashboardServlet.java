@@ -36,6 +36,12 @@ public class DashboardServlet extends HttpServlet {
         req.setAttribute("greeting", h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
         req.setAttribute("today", LocalDate.now()
                 .format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)));
+        edu.library.model.User me = edu.library.util.CurrentUser.get(req);
+        if (edu.library.service.BorrowService.canBorrow(me)) {
+            // FR-24: books kept for the member; FR-22: unpaid fines.
+            req.setAttribute("readyReservations", new edu.library.service.ReservationService().readyFor(me.getId()));
+            req.setAttribute("unpaidFines", new edu.library.service.FineService().unpaidTotal(me.getId()));
+        }
         req.getRequestDispatcher("/WEB-INF/views/dashboard.jsp").forward(req, resp);
     }
 }

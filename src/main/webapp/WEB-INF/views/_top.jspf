@@ -21,13 +21,19 @@
 <aside class="side">
   <div class="brand">📚 UniLibrary</div>
   <a class="nav <%= "dashboard".equals(act) ? "on" : "" %>" href="<%= ctx %>/dashboard">🏠 Dashboard</a>
-  <a class="nav" href="<%= ctx %>/books">📖 Books</a>
+  <a class="nav <%= "books".equals(act) ? "on" : "" %>" href="<%= ctx %>/books">📖 Books</a>
   <% if (staff) { %>
   <a class="nav <%= "returns".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/returns">📤 Returns</a>
+  <a class="nav <%= "fines".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/fines">💰 Fines</a>
+  <a class="nav <%= "reservations".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/reservations">📌 Reservations</a>
+  <a class="nav <%= "reports".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/reports">📊 Reports</a>
+  <% if ("ADMIN".equals(role)) { %><a class="nav <%= "users".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/users">👥 Members</a><% } %>
   <% } else { %>
   <a class="nav <%= "borrow".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/borrow">📥 Borrow</a>
   <a class="nav <%= "my".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/my">📚 My loans</a>
   <a class="nav <%= "history".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/history">🕑 History</a>
+  <a class="nav <%= "reservations".equals(act) ? "on" : "" %>" href="<%= ctx %>/reservations">📌 Reservations</a>
+  <a class="nav <%= "fines".equals(act) ? "on" : "" %>" href="<%= ctx %>/fines">💰 My fines</a>
   <% } %>
   <a class="nav <%= "profile".equals(act) ? "on" : "" %>" href="<%= ctx %>/profile">👤 Profile</a>
   <div class="sp"></div>

@@ -2,6 +2,8 @@ package edu.library.web;
 
 import edu.library.model.Book;
 import edu.library.service.BookService;
+import edu.library.service.BorrowService;
+import edu.library.util.CurrentUser;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -21,8 +23,9 @@ import java.util.List;
  *   POST /books?action=save      -> add or update
  *   POST /books?action=delete    -> delete
  *
- * TODO (after Member 1's login module is merged): only allow add/edit/delete
- * for the role LIBRARIAN/ADMIN, e.g. by checking the session attribute "role".
+ * Everybody logged in can list, search and view books (FR-10 to FR-13).
+ * Only LIBRARIAN/ADMIN can add, edit or delete (FR-07 to FR-09, book rule 5);
+ * the check is done here on the server, the hidden buttons are only for comfort.
  */
 @WebServlet("/books")
 public class BookServlet extends HttpServlet {
@@ -35,6 +38,7 @@ public class BookServlet extends HttpServlet {
             throws ServletException, IOException {
         String action = req.getParameter("action");
         if (action == null) action = "list";
+        if (("new".equals(action) || "edit".equals(action)) && !isStaff(req, resp)) return;
 
         switch (action) {
             case "new" -> {
@@ -61,6 +65,7 @@ public class BookServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
         req.setCharacterEncoding("UTF-8");
+        if (!isStaff(req, resp)) return;
         String action = req.getParameter("action");
         HttpSession session = req.getSession();
 
@@ -119,6 +124,13 @@ public class BookServlet extends HttpServlet {
             session.removeAttribute("flash");
         }
         req.getRequestDispatcher(VIEWS + "list.jsp").forward(req, resp);
+    }
+
+    /** True for LIBRARIAN/ADMIN; otherwise sends 403 and returns false. */
+    private boolean isStaff(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        if (BorrowService.isLibrarian(CurrentUser.get(req))) return true;
+        resp.sendError(HttpServletResponse.SC_FORBIDDEN, "Only librarians can change the catalogue.");
+        return false;
     }
 
     private Long parseLong(String s) {
