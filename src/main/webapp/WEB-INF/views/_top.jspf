@@ -1,0 +1,38 @@
+<%!
+  static String esc(String s){ return s == null ? "" : s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;"); }
+%>
+<%
+  edu.library.model.User me = (edu.library.model.User) session.getAttribute(edu.library.util.CurrentUser.SESSION_KEY);
+  String ctx = request.getContextPath();
+  String role = me.getRole();
+  boolean staff = "ADMIN".equals(role) || "LIBRARIAN".equals(role);
+  String act = (String) request.getAttribute("active");
+  String ttl = (String) request.getAttribute("pageTitle");
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title><%= ttl %> · University Library</title>
+<link rel="stylesheet" href="<%= ctx %>/assets/css/app.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand">📚 UniLibrary</div>
+  <a class="nav <%= "dashboard".equals(act) ? "on" : "" %>" href="<%= ctx %>/dashboard">🏠 Dashboard</a>
+  <a class="nav" href="<%= ctx %>/books">📖 Books</a>
+  <a class="nav" href="<%= ctx %>/loans/borrow">📥 Borrow</a>
+  <a class="nav" href="<%= ctx %>/loans/my">📚 My loans</a>
+  <a class="nav" href="<%= ctx %>/loans/history">🕑 History</a>
+  <% if (staff) { %><a class="nav" href="<%= ctx %>/admin/returns">📤 Returns</a><% } %>
+  <a class="nav <%= "profile".equals(act) ? "on" : "" %>" href="<%= ctx %>/profile">👤 Profile</a>
+  <div class="sp"></div>
+  <div class="me"><b><%= esc(me.getFullName()) %></b><br><span class="muted"><%= role %></span></div>
+  <a class="nav" href="<%= ctx %>/logout">🚪 Log out</a>
+</aside>
+<main class="main">
+<header class="top">
+  <button class="ibtn" id="menu">☰</button><h1><%= ttl %></h1>
+  <button class="ibtn" id="theme" title="Light / dark">🌓</button>
+</header>
+<section class="content">

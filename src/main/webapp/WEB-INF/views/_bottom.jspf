@@ -1,0 +1,5 @@
+</section>
+</main>
+<script src="<%= request.getContextPath() %>/assets/js/app.js"></script>
+</body>
+</html>
