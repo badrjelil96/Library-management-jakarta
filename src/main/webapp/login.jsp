@@ -1,30 +1,26 @@
-<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
+<% String ctx = request.getContextPath(); boolean bad = request.getAttribute("error") != null; %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Login - University Library</title>
-  <link rel="stylesheet" href="<%= request.getContextPath() %>/assets/css/app.css">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Login · University Library</title>
+  <link rel="stylesheet" href="<%= ctx %>/assets/css/app.css">
 </head>
 <body class="auth">
-  <div class="auth-card">
-    <h1>📚 University Library</h1>
-    <p class="sub">Sign in to continue</p>
-    <% if (request.getAttribute("error") != null) { %>
-      <div class="error">${error}</div>
-    <% } %>
-    <form method="post" action="<%= request.getContextPath() %>/login">
-      <div class="field">
-        <label for="username">Username</label>
-        <input id="username" name="username" autofocus required>
-      </div>
-      <div class="field">
-        <label for="password">Password</label>
-        <input id="password" type="password" name="password" required>
-      </div>
-      <button class="btn" type="submit">Log in</button>
+  <div class="glass <%= bad ? "shake" : "" %>">
+    <h1>📚 UniLibrary</h1>
+    <p class="muted" style="color:#d6dcff;margin:0 0 22px">Sign in to your account</p>
+    <% if (bad) { %><div class="alert err">Wrong username or password</div><% } %>
+    <form method="post" action="<%= ctx %>/login">
+      <div class="field"><label>Username</label><input name="username" autofocus required></div>
+      <div class="field"><label>Password</label>
+        <div class="pw"><input id="pw" type="password" name="password" required>
+        <button type="button" data-eye="pw">👁</button></div></div>
+      <button class="btn" style="width:100%" type="submit">Log in</button>
     </form>
   </div>
+  <script src="<%= ctx %>/assets/js/app.js"></script>
 </body>
 </html>

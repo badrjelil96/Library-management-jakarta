@@ -1,0 +1,37 @@
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
+<% request.setAttribute("pageTitle", "Dashboard"); request.setAttribute("active", "dashboard"); %>
+<%@ include file="/WEB-INF/views/_top.jspf" %>
+<%
+  long nUsers = (Long) request.getAttribute("nUsers");
+  long nTitles = (Long) request.getAttribute("nTitles");
+  long nCopies = (Long) request.getAttribute("nCopies");
+  long nBorrowed = (Long) request.getAttribute("nBorrowed");
+  int pct = (Integer) request.getAttribute("pct");
+%>
+<div class="hero">
+  <h2><%= request.getAttribute("greeting") %>, <%= esc(me.getFullName()) %> 👋</h2>
+  <span class="badge"><%= role %></span>
+  <span style="opacity:.9;margin-left:8px"><%= request.getAttribute("today") %></span>
+</div>
+<div class="grid">
+  <div class="card stat"><div class="ico" style="--c:#5b4bff">👥</div><div><b data-count="<%= nUsers %>">0</b><span class="muted">Members</span></div></div>
+  <div class="card stat"><div class="ico" style="--c:#10b981">📖</div><div><b data-count="<%= nTitles %>">0</b><span class="muted">Book titles</span></div></div>
+  <div class="card stat"><div class="ico" style="--c:#0ea5e9">📦</div><div><b data-count="<%= nCopies %>">0</b><span class="muted">Total copies</span></div></div>
+  <div class="card stat"><div class="ico" style="--c:#f59e0b">🔄</div><div><b data-count="<%= nBorrowed %>">0</b><span class="muted">Borrowed now</span></div></div>
+</div>
+<div class="card" style="margin-top:22px">
+  <b>Library usage</b> <span class="muted">· <%= pct %>% of copies are borrowed</span>
+  <div class="bar"><i style="width:<%= pct %>%"></i></div>
+</div>
+<h3 class="sec">Quick actions</h3>
+<div class="grid">
+  <a class="card" href="<%= ctx %>/books"><div class="ico" style="--c:#5b4bff">📖</div><h3>Books</h3><span class="muted">Browse and search the catalogue</span></a>
+  <% if (!staff) { %>
+  <a class="card" href="<%= ctx %>/loans/borrow"><div class="ico" style="--c:#10b981">📥</div><h3>Borrow</h3><span class="muted">Borrow a book</span></a>
+  <a class="card" href="<%= ctx %>/loans/my"><div class="ico" style="--c:#f59e0b">📚</div><h3>My loans</h3><span class="muted">Books you have now</span></a>
+  <a class="card" href="<%= ctx %>/loans/history"><div class="ico" style="--c:#0ea5e9">🕑</div><h3>History</h3><span class="muted">Your past loans</span></a>
+  <% } else { %>
+  <a class="card" href="<%= ctx %>/admin/returns"><div class="ico" style="--c:#ef4444">📤</div><h3>Returns</h3><span class="muted">Register returned books</span></a>
+  <% } %>
+</div>
+<%@ include file="/WEB-INF/views/_bottom.jspf" %>
