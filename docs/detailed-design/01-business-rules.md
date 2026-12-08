@@ -28,7 +28,7 @@ This document lists the rules the system must enforce. Every coding module
 
 ## 2. Borrowing rules (module: Borrow & Return – Member 3)
 
-| ID | Rule | Proposed value |
+| ID | Rule | Value (confirmed) |
 |---|---|---|
 | BR-01 | A member can borrow a book only if at least **one copy is available** (`available_copies > 0`). | – |
 | BR-02 | Maximum number of books borrowed at the same time. | Student **3**, Teacher **5** |
@@ -42,7 +42,7 @@ This document lists the rules the system must enforce. Every coding module
 
 ## 3. Returning rules
 
-| ID | Rule | Proposed value |
+| ID | Rule | Value (confirmed) |
 |---|---|---|
 | RT-01 | A return is recorded by the **librarian** (not by the member). | Librarian only |
 | RT-02 | Returning a book **increases** `available_copies` by 1 and sets `return_date`. | – |
@@ -51,7 +51,7 @@ This document lists the rules the system must enforce. Every coding module
 
 ## 4. Renewal rules
 
-| ID | Rule | Proposed value |
+| ID | Rule | Value (confirmed) |
 |---|---|---|
 | RN-01 | A loan can be renewed **online** by the member before the due date. | – |
 | RN-02 | Maximum number of renewals per loan. | **1** renewal |
@@ -60,10 +60,10 @@ This document lists the rules the system must enforce. Every coding module
 
 ## 5. Fine rules (module: Fines & Reservations – Member 4)
 
-| ID | Rule | Proposed value |
+| ID | Rule | Value (confirmed) |
 |---|---|---|
-| FN-01 | Fine per late day. | **1 MAD / day** |
-| FN-02 | Maximum fine per loan. | **50 MAD** per loan |
+| FN-01 | Fine per late day. | **10 RMB / day** (FR-21) |
+| FN-02 | Maximum fine per loan. | No maximum (none in the Requirements Document) |
 | FN-03 | Only the librarian can mark a fine as **paid**. | – |
 
 ## 6. Reservation rules (module: Fines & Reservations – Member 4)
@@ -86,24 +86,20 @@ ACTIVE ──(return on time)──────────▶ RETURNED
 
 ---
 
-## 8. Open questions for the team
+## 8. Decisions confirmed by the team
 
-These answers are needed before the detailed design can be finalized.
+The Requirements Document (v1.0, section 6) confirms the values used in this design:
 
-**For Member 2 (Requirements) – Othman**
-1. Limits: the Requirements Document (section 6) **suggests** 3 / 5 books; the team must still confirm (BR-02).
-2. Loan period: it suggests 14 days and says teachers get longer (1.3) without a number; is 30 days right (BR-03)? How many renewals (RN-02)?
-3. Answered by FR-18: the librarian records the return (RT-01).
+| Question | Answer | Source |
+|---|---|---|
+| Borrowing limit (BR-02) | 3 books for students, 5 for teachers | Requirements Document, section 6 |
+| Loan period (BR-03) | 14 days for students, 30 days for teachers | Requirements Document, section 6 |
+| Renewals per loan (RN-02) | 1 | Requirements Document, section 6 / FR-19 |
+| Fine (FN-01) | 10 RMB per overdue day, no maximum | FR-21 |
+| Who records a return (RT-01) | The librarian | FR-18 |
+| `borrow_records` columns | `id, user_id, book_id, borrow_date, due_date, return_date, renew_count, status` | `database/borrowing.sql` |
 
-**For Member 1 (System design / database) – Badr**
-4. Answered by `database/books.sql` (Member 2): one row per title with counters.
-5. Which columns will `borrow_records` have? Proposal:
-   `id, user_id, book_id, borrow_date, due_date, return_date, renew_count, status`.
-6. `database/library_db.sql` is still empty – when will the first version be pushed?
-
-**For Member 4 (Fines & Reservations) – Hamza**
-7. Fine amount per day and maximum (FN-01, FN-02)?
-8. How will "notify when the book returns" work: message on the user's dashboard, or email?
-
-**For everyone**
-9. Is a member with unpaid fines fully blocked (BR-04), or only above a certain amount?
+Still open:
+1. `database/library_db.sql` is empty – the full schema (with `users`) must be pushed by Member 1.
+2. How the member is notified when a reserved book comes back (dashboard message or email) – Member 4.
+3. Is a member with unpaid fines fully blocked (BR-04)? This design says yes.

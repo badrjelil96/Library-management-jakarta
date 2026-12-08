@@ -2,6 +2,7 @@ package edu.library.web;
 
 import edu.library.dao.UserDao;
 import edu.library.model.User;
+import edu.library.util.CurrentUser;
 import edu.library.util.PasswordUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -24,7 +25,7 @@ public class LoginServlet extends HttpServlet {
         User user = new UserDao().findByUsername(username);
         if (user != null && "ACTIVE".equals(user.getStatus())
                 && PasswordUtil.verify(password, user.getPasswordHash())) {
-            req.getSession().setAttribute("currentUser", user);
+            req.getSession().setAttribute(CurrentUser.SESSION_KEY, user);
             resp.sendRedirect(req.getContextPath() + "/dashboard.jsp");
         } else {
             req.setAttribute("error", "Wrong username or password");

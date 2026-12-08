@@ -28,6 +28,7 @@
       <a class="card" style="--c:#4f46e5" href="<%= ctx %>/books">
         <div class="icon">📖</div><h3>Books</h3><p>Browse and search the catalogue</p>
       </a>
+      <% if (!staff) { %>
       <a class="card" style="--c:#059669" href="<%= ctx %>/loans/borrow">
         <div class="icon">📥</div><h3>Borrow</h3><p>Borrow a book</p>
       </a>
@@ -37,7 +38,7 @@
       <a class="card" style="--c:#0284c7" href="<%= ctx %>/loans/history">
         <div class="icon">🕑</div><h3>History</h3><p>Your past loans</p>
       </a>
-      <% if (staff) { %>
+      <% } else { %>
       <a class="card" style="--c:#e11d48" href="<%= ctx %>/admin/returns">
         <div class="icon">📤</div><h3>Returns</h3><p>Staff: register returned books</p>
       </a>

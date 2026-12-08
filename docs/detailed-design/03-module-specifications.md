@@ -121,7 +121,7 @@ Common conventions:
 | | |
 |---|---|
 | Inputs | `loanId`, `daysLate = return_date − due_date` |
-| Result | Insert `fines` (`user_id`, `borrow_record_id`, `amount = min(daysLate × 1 MAD, 50 MAD)`, `paid = false`, `created_at`) (FN-01, FN-02) |
+| Result | Insert `fines` (`user_id`, `borrow_record_id`, `amount = daysLate × 10 RMB`, `paid = false`, `created_at`) (FN-01, FR-21) |
 
 ### M4.2 View fines
 | | |
@@ -197,7 +197,6 @@ The Requirements Document assigns **FR-15 to FR-20** to the detailed design
 | NFR-06 A loan is never recorded without updating the stock | – | M3.1, M3.2 (one transaction) | `BorrowService.inTransaction` |
 | NFR-09 Available copies never negative or above total | – | BR-01, RT-02 (row lock) | `BorrowService`, `chk_available` |
 
-The Requirements Document (section 6) **suggests** 3 books for students, 5 for
-teachers and 14-day loans, which match this design, but says the team must still
-confirm them. The teacher loan period (30 days), the number of renewals (1) and
-the fine amount (1 MAD/day, max 50 MAD) are proposals of this design.
+All values are confirmed by the Requirements Document (section 6 and FR-21):
+3 books for students and 5 for teachers, 14-day and 30-day loans, one renewal
+per loan, and a fine of 10 RMB per overdue day.
