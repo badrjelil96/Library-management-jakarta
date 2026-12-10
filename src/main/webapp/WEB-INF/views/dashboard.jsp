@@ -20,6 +20,9 @@
   <div class="alert ok" style="margin-top:18px">📌 <b><c:out value="${r.book.title}"/></b> is back and kept for you until ${r.expiresAtText}.
     <a href="<%= ctx %>/loans/borrow?bookId=${r.book.id}"><b>Borrow it now</b></a></div>
 </c:forEach>
+<c:forEach var="m" items="${reminders}">
+  <div class="alert ${m[0]}" style="margin-top:18px"><c:out value="${m[1]}"/> <a href="<%= ctx %>/loans/my"><b>My loans</b></a></div>
+</c:forEach>
 <c:if test="${unpaidFines > 0}">
   <div class="alert err" style="margin-top:18px">💰 You have ${unpaidFines} RMB of unpaid fines. Pay at the library desk to borrow again. <a href="<%= ctx %>/fines"><b>See my fines</b></a></div>
 </c:if>

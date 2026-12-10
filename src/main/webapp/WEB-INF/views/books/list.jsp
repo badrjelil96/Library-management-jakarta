@@ -32,7 +32,7 @@
             <td>${b.totalCopies}</td>
             <td><span class="status ${b.availableCopies == 0 ? 'status-OVERDUE' : 'status-RETURNED'}">${b.availableCopies}</span></td>
             <td>${b.borrowedCopies}</td>
-            <td>
+            <td><div class="actions">
                 <c:choose>
                     <c:when test="${isLibrarian}">
                         <a class="btn btn-light" href="${pageContext.request.contextPath}/books?action=view&id=${b.id}">View</a>
@@ -46,10 +46,10 @@
                     </c:when>
                     <c:otherwise>
                         <%-- The details page offers Borrow, or Reserve when no copy is free. --%>
-                        <a class="btn btn-light" href="${pageContext.request.contextPath}/books?action=view&id=${b.id}">${b.availableCopies > 0 ? 'View / Borrow' : 'View / Reserve'}</a>
+                        <a class="btn btn-light" href="${pageContext.request.contextPath}/books?action=view&id=${b.id}">${b.availableCopies > 0 ? '📥 Borrow' : '📌 Reserve'}</a>
                     </c:otherwise>
                 </c:choose>
-            </td>
+            </div></td>
         </tr>
     </c:forEach>
     <c:if test="${empty books}"><tr><td colspan="8">No books found.</td></tr></c:if>

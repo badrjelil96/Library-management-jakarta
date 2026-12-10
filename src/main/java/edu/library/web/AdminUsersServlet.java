@@ -13,12 +13,10 @@ import java.io.IOException;
 import java.math.BigInteger;
 import java.security.SecureRandom;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 @WebServlet("/admin/users")
 public class AdminUsersServlet extends HttpServlet {
     private static final Set<String> ROLES = Set.of("STUDENT", "TEACHER", "LIBRARIAN", "ADMIN");
-    private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9_.-]{3,30}$");
     private static final String ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
     private static final SecureRandom RND = new SecureRandom();
     private final UserDao dao = new UserDao();
@@ -103,7 +101,7 @@ public class AdminUsersServlet extends HttpServlet {
         String u = t(req.getParameter("username")), n = t(req.getParameter("fullName")),
                 e = t(req.getParameter("email")), r = req.getParameter("role"), p = req.getParameter("password");
         String err = null;
-        if (!USERNAME.matcher(u).matches()) err = "Username: 3–30 letters, digits, dot, dash or underscore.";
+        if (!UserRules.USERNAME.matcher(u).matches()) err = "Username: 3–30 letters, digits, dot, dash or underscore.";
         else if (UserRules.checkDetails(n, e) != null) err = UserRules.checkDetails(n, e);
         else if (r == null || !ROLES.contains(r)) err = "Choose a valid role.";
         else if (p == null || p.length() < 8) err = "Password must be at least 8 characters.";
