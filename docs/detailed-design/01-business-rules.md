@@ -60,7 +60,7 @@ This document lists the rules the system must enforce. Every coding module
 
 ## 5. Fine rules (module: Fines & Reservations – Member 4)
 
-| ID | Rule | Value (confirmed) |
+| ID | Rule | Documented value (pending confirmation) |
 |---|---|---|
 | FN-01 | Fine per late day. | **10 RMB / day** (FR-21) |
 | FN-02 | Maximum fine per loan. | No maximum (none in the Requirements Document) |
