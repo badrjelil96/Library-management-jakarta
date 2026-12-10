@@ -64,7 +64,7 @@ This document lists the rules the system must enforce. Every coding module
 |---|---|---|
 | FN-01 | Fine per late day. | **10 RMB / day** (FR-21) |
 | FN-02 | Maximum fine per loan. | No maximum (none in the Requirements Document) |
-| FN-03 | Only the librarian can mark a fine as **paid**. | – |
+| FN-03 | Only staff (**LIBRARIAN** or **ADMIN**) can mark a fine as **paid**. | – |
 
 > **Open point:** FN-01/FN-02 follow the Requirements Document (FR-21: 10 RMB per overdue day).
 > An earlier draft of this design proposed 1 MAD per day with a 50 MAD maximum. The supervisor
@@ -99,11 +99,15 @@ The Requirements Document (v1.0, section 6) confirms the values used in this des
 | Borrowing limit (BR-02) | 3 books for students, 5 for teachers | Requirements Document, section 6 |
 | Loan period (BR-03) | 14 days for students, 30 days for teachers | Requirements Document, section 6 |
 | Renewals per loan (RN-02) | 1 | Requirements Document, section 6 / FR-19 |
-| Fine (FN-01) | 10 RMB per overdue day, no maximum | FR-21 |
 | Who records a return (RT-01) | The librarian | FR-18 |
 | `borrow_records` columns | `id, user_id, book_id, borrow_date, due_date, return_date, renew_count, status` | `database/borrowing.sql` |
 
 Still open:
-1. `database/library_db.sql` is empty – the full schema (with `users`) must be pushed by Member 1.
-2. How the member is notified when a reserved book comes back (dashboard message or email) – Member 4.
-3. Is a member with unpaid fines fully blocked (BR-04)? This design says yes.
+1. **Fine amount (FN-01 / FN-02)** – pending supervisor confirmation. The design and the code use
+   10 RMB per overdue day, no maximum (Requirements Document, FR-21). An earlier draft proposed
+   1 MAD per day with a 50 MAD maximum. See section 5 and `docs/testing/test-report.md`.
+
+Resolved since the first draft:
+- `database/library_db.sql` now holds the full schema (users, books, borrow_records, fines, reservations).
+- A member is notified on the dashboard (and on "My reservations") when a reserved book comes back; no email.
+- A member with unpaid fines cannot borrow or renew (BR-04).
