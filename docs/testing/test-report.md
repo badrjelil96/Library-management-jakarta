@@ -4,11 +4,22 @@ Covers all functional (FR) and non-functional (NFR) requirements of the Requirem
 
 | | |
 |---|---|
-| Date | 08/12/2026 |
-| Build | `main` + branch `feature/complete-project` |
-| Environment | Windows 10, Java 21, Tomcat 10.1.34, MySQL 8.4.3, Chrome |
+| Environment | Windows 10, Java 21, Tomcat 10.1.34, MySQL 8.4.3 (InnoDB, default REPEATABLE READ), Chrome |
 | Database | fresh copy of `database/library_db.sql` |
-| Result | **83 / 83 passed** (end-to-end) · **25 / 25 passed** (concurrency) |
+
+### Test runs
+
+Only the rows marked **run at this commit** were executed on the commit named there. The other
+rows are results of earlier runs, kept for reference.
+
+| Suite | Commit tested | Date | Result | Status |
+|---|---|---|---|---|
+| JUnit `BorrowPolicyRaceTest` (14 tests, `mvn package` with the test DB) | `02ccb0b` | 10/12/2026 | **14 / 14 passed** (and 3 more runs, all passed) | run at this commit |
+| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `02ccb0b` | 10/12/2026 | **83 / 83 passed**, no exception in the Tomcat log | run at this commit |
+| Concurrency script (section 3) | `c93bd92` | 08/12/2026 | 25 / 25 passed | earlier run; **not re-run** since, and the script is not in the repository |
+| Browser check of all pages, desktop and mobile width | `c93bd92` | 08/12/2026 | no problem found | earlier run, manual |
+
+Commits after `02ccb0b` change only this report.
 
 ## 1. How the tests are run
 
@@ -157,23 +168,43 @@ Five rounds of simultaneous requests, each followed by a check of the database:
 
 Without the row locks in `BorrowService`, 7 of these 25 checks failed (copies lost or limit passed).
 
-### Regression tests: fine or reservation created during a borrow or renewal
+### Regression tests: checks repeated inside the borrow and renew transactions
 
-`src/test/java/edu/library/service/BorrowPolicyRaceTest.java` (JUnit 5, against the test database:
-`DB_USER=… DB_PASSWORD=… mvn test`; skipped when `DB_USER` is not set). Each test lets the first
-check pass, then commits a fine or a reservation, exactly as a concurrent request would, before the
-transaction starts. The check made inside the locked transaction must refuse the operation.
+`src/test/java/edu/library/service/BorrowPolicyRaceTest.java`, JUnit 5, against the test database:
+`DB_USER=… DB_PASSWORD=… mvn test`. The class is skipped when either variable is missing
+(JPAUtil needs both). It creates its own users and book and deletes them afterwards.
 
-| Case | Expected | Before the fix | After |
-|---|---|---|---|
-| Fine created between the check and the borrow | borrow refused, no loan, copies unchanged | FAIL | PASS |
-| Copy kept (READY) for another member in between | borrow refused | FAIL | PASS |
-| Fine created between the check and the renewal | renewal refused, due date unchanged | FAIL | PASS |
-| Another member reserves in between | renewal refused | FAIL | PASS |
-| Normal borrow / normal renewal | still work | PASS | PASS |
+The same 14 tests were also run with the main code of the two earlier commits, to check that each
+test catches the bug it was written for:
 
-Lock order used everywhere: member row → loan row → book row. Fine creation locks the member;
-reserving locks the member then the book; promoting/expiring reservations lock the book (by id order).
+| Test | What it simulates | `c93bd92` | `8e6c643` | `02ccb0b` |
+|---|---|---|---|---|
+| borrow / renew re-check fines (2) | fine committed after the first check, before the transaction | FAIL | PASS | PASS |
+| borrow / renew re-check reservations (2) | reservation committed after the first check | FAIL | PASS | PASS |
+| borrow / renew re-check role (2) | role changed to LIBRARIAN after the first check | FAIL | FAIL | PASS |
+| expired READY does not block borrow / renew (2) | READY reservation past its 3 days, not yet marked EXPIRED | PASS | FAIL | PASS |
+| overlap: fine blocks borrow / renew (2) | two threads, see below | FAIL | PASS | PASS |
+| overlap: reservation blocks borrow / renew (2) | two threads, see below | FAIL | PASS | PASS |
+| normal borrow / renew still work (2) | no race | PASS | PASS | PASS |
+| **total failed** | | **10** | **4** | **0** |
+
+What these tests do and do not cover:
+
+- The 6 **re-check** tests are sequential. The blocking row is committed before the transaction
+  starts, so they prove that the check inside the transaction is made, not that the locks work.
+- The 4 **overlap** tests use two real transactions at the same time. Transaction A takes the lock
+  that the real code takes (member row for a fine, book row for a promoted reservation, member and
+  book rows for a new reservation), writes the row and does not commit. The request runs in a
+  second thread: its first check cannot see the uncommitted row and passes. Its transaction must
+  then wait for A's lock. A commits 800 ms later. The request must refuse, and the test checks that
+  it ran at least 400 ms after its first check, which shows it really waited on the lock.
+- Not covered: a role change made at the same time as the request (only the sequential case is tested), and
+  more than two simultaneous requests for these rules (section 3 covers that only for copies and
+  limits, at an earlier commit).
+
+Lock order used everywhere: member row → loan row → book row. Fine creation locks the member.
+Reserving locks the member, then the book. Promoting or expiring reservations locks the book
+(in id order).
 
 ## 4. Non-functional requirements
 
@@ -199,4 +230,6 @@ reserving locks the member then the book; promoting/expiring reservations lock t
 | Deleting a book with loan history crashed (foreign key) | refused with a clear message |
 | Two simultaneous requests could pass the borrowing limit or lose a returned copy | row locks and checks inside the transaction |
 | Librarians saw member links that answered 403 | menus depend on the role |
-| A fine or reservation created just before a borrow/renewal transaction was not seen (found in review) | fine and reservation checks repeated inside the transaction, after locking member and book |
+| A fine or reservation created just before a borrow/renewal transaction was not seen (found in review) | fine and reservation checks repeated inside the transaction, after locking member and book (`8e6c643`) |
+| Role not re-checked inside the borrow/renewal transaction (found in review) | `canBorrow` checked on the locked member (`02ccb0b`) |
+| An expired READY reservation could block borrowing until `expireOld()` ran (found in review) | expired READY reservations no longer keep a copy (`02ccb0b`) |
