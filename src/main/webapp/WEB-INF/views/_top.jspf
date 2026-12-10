@@ -66,7 +66,8 @@ if(localStorage.getItem('side')==='1')document.documentElement.classList.add('co
   <button class="nav" id="collapse" type="button" title="Collapse menu"><span class="ic">⇤</span><span class="lbl">Collapse</span></button>
   <div class="me"><span class="avatar" style="--h:230"><%= esc(initial) %></span>
     <div><b><%= esc(me.getFullName()) %></b><br><span class="muted"><%= role %></span></div></div>
-  <a class="nav" href="<%= ctx %>/logout" title="Log out"><span class="ic">🚪</span><span class="lbl">Log out</span></a>
+  <form method="post" action="<%= ctx %>/logout" style="margin:0"><input type="hidden" name="csrf" value="<%= esc((String) session.getAttribute("csrf")) %>">
+    <button class="nav" type="submit" title="Log out"><span class="ic">🚪</span><span class="lbl">Log out</span></button></form>
 </aside>
 <main class="main">
 <header class="top">

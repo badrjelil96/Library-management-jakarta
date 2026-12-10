@@ -32,7 +32,7 @@ public class AuthFilter implements Filter {
         if (req.getCharacterEncoding() == null) req.setCharacterEncoding("UTF-8");
         String path = req.getRequestURI().substring(req.getContextPath().length());
 
-        if (path.equals("/login") || path.equals("/login.jsp") || path.equals("/logout")
+        if (path.equals("/login") || path.equals("/login.jsp")
                 || path.equals("/register") || path.equals("/setup")
                 || path.startsWith("/assets/")) {
             chain.doFilter(rq, rs);

@@ -175,7 +175,9 @@ check "role change applies at once: librarian set to STUDENT loses /admin (403)"
 post $A /admin/users "csrf=$(csrf)&action=role&id=$(uid librarian1)&role=LIBRARIAN" >/dev/null
 check "role given back: librarian opens /admin again" "$(code $L /admin/fines)" "200"
 check "XSS: names are escaped" "$(curl -s "$B/register" --data-urlencode username=xss1 --data-urlencode 'fullName=<script>x</script>' --data-urlencode "password=$PW" --data-urlencode "confirm=$PW" >/dev/null; get $A '/admin/users?q=xss1')" "&lt;script&gt;"
-curl -s -o /dev/null -b $S -c $S "$B/logout"
+check "GET /logout only asks, it does not log out" "$(get $S /logout >/dev/null; code $S /loans/my)" "200"
+check "logout without token refused (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $S "$B/logout" --data "")" "403"
+pcode $S /logout "" >/dev/null
 check "after logout -> /login" "$(curl -s -o /dev/null -w '%{redirect_url}' -b $S "$B/loans/my")" "/login"
 check "NFR-09 copies never negative" "$(sql 'SELECT COUNT(*) FROM books WHERE available_copies < 0 OR available_copies > total_copies')" "^0$"
 
