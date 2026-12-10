@@ -116,7 +116,7 @@ public class ReservationService {
         if (bookId == null) return false;
         Book book = em.find(Book.class, bookId);
         if (book == null) return false;
-        List<Reservation> ready = dao.findReadyForBook(em, bookId);
+        List<Reservation> ready = activeReady(em, bookId);
         boolean mine = ready.stream().anyMatch(r -> r.getUser().getId().equals(userId));
         if (mine) return false;
         if (book.getAvailableCopies() - ready.size() > 0) return false;
@@ -164,7 +164,18 @@ public class ReservationService {
 
     /** Free copies = available copies that are not kept for a READY reservation. */
     private long freeCopies(EntityManager em, Book book) {
-        return book.getAvailableCopies() - dao.findReadyForBook(em, book.getId()).size();
+        return book.getAvailableCopies() - activeReady(em, book.getId()).size();
+    }
+
+    /**
+     * READY reservations of the book that still keep a copy. One past its date no longer does,
+     * even if expireOld() has not marked it EXPIRED yet (it runs in its own transaction).
+     */
+    private List<Reservation> activeReady(EntityManager em, Long bookId) {
+        LocalDate today = LocalDate.now();
+        return dao.findReadyForBook(em, bookId).stream()
+                .filter(r -> r.getExpiresAt() == null || !r.getExpiresAt().isBefore(today))
+                .toList();
     }
 
     private void promoteWaiting(EntityManager em, Book book) {

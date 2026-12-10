@@ -148,7 +148,12 @@ public class BorrowService {
                 errs.add("Book not found.");
                 return errs;
             }
-            // The session copy of the user may be old: the librarian can disable an account after login.
+            // The session copy of the user may be old: an admin can change the role or disable
+            // the account after login.
+            if (!canBorrow(managedUser)) {
+                errs.add("Only students and teachers can borrow books.");
+                return errs;
+            }
             if (!managedUser.isActive()) {
                 errs.add("Your account is disabled. Please contact the library.");                // BR-06
                 return errs;
@@ -245,6 +250,7 @@ public class BorrowService {
         if (user == null || loan == null || !loan.getUser().getId().equals(user.getId())) {
             return "Loan not found.";
         }
+        if (!canBorrow(loan.getUser())) return "Only students and teachers can renew books.";
         if (!loan.getUser().isActive()) return "Your account is disabled. Please contact the library."; // BR-06
         if (!loan.isOpen()) return "This book was already returned.";
         if (loan.isOverdue(today())) return "Loan is overdue – it cannot be renewed.";
