@@ -29,6 +29,7 @@ import java.util.List;
 public class BookServlet extends HttpServlet {
 
     private static final String VIEWS = "/WEB-INF/views/books/";
+    static final int PAGE_SIZE = 50;
     private final BookService service = new BookService();
 
     @Override
@@ -180,7 +181,18 @@ public class BookServlet extends HttpServlet {
         String author = req.getParameter("author");
         String category = req.getParameter("category");
 
-        req.setAttribute("books", service.search(title, author, category));
+        // 50 books per page: with 10 000 books the full list was 11 MB of HTML (NFR-01).
+        int page = Math.max(1, parseInt(req.getParameter("page")));
+        var result = service.searchPage(title, author, category, page - 1, PAGE_SIZE);
+        int pages = (int) Math.max(1, (result.total() + PAGE_SIZE - 1) / PAGE_SIZE);
+        if (page > pages) {
+            page = pages;
+            result = service.searchPage(title, author, category, page - 1, PAGE_SIZE);
+        }
+        req.setAttribute("books", result.books());
+        req.setAttribute("total", result.total());
+        req.setAttribute("page", page);
+        req.setAttribute("pages", pages);
         req.setAttribute("categories", service.getCategories());
         req.setAttribute("title", title);
         req.setAttribute("author", author);
@@ -206,11 +218,12 @@ public class BookServlet extends HttpServlet {
         }
     }
 
+    /** -1 when the field is empty or not a whole number: the service then refuses it with a message. */
     private int parseInt(String value) {
         try {
             return Integer.parseInt(value.trim());
         } catch (Exception e) {
-            return 0;
+            return -1;
         }
     }
 

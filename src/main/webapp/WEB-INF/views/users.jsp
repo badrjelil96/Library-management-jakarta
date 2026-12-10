@@ -66,6 +66,14 @@
     </td>
     <td><span class="pillst <%= on ? "on" : "off" %>"><%= on ? "Active" : "Disabled" %></span></td>
     <td>
+      <details class="uedit"><summary class="sbtn">Edit</summary>
+        <form method="post" action="<%= ctx %>/admin/users">
+          <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="action" value="edit"><input type="hidden" name="id" value="<%= id %>">
+          <input name="fullName" value="<%= esc(full) %>" required minlength="2" maxlength="100" aria-label="Full name">
+          <input type="email" name="email" value="<%= r[3] == null ? "" : esc(mail) %>" maxlength="100" placeholder="Email (optional)" aria-label="Email">
+          <button class="sbtn" type="submit">Save</button>
+        </form>
+      </details>
       <% if (!self) { %>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <form method="post" action="<%= ctx %>/admin/users">

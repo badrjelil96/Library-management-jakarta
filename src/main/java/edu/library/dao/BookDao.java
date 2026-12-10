@@ -56,40 +56,52 @@ public class BookDao {
         return search(null, null, null);
     }
 
+    /** One page of a search: the books of this page and the number of all matching books. */
+    public record Page(List<Book> books, long total) { }
+
     /**
      * Searches and filters books. Title and author match any part of the text,
      * the category must match exactly (ignoring case). A null or blank
      * parameter is ignored. Results are sorted by title.
      */
     public List<Book> search(String title, String author, String category) {
+        return search(title, author, category, 0, Integer.MAX_VALUE).books();
+    }
+
+    /** Same search, one page only (page counted from 0), with the total number of matches. */
+    public Page search(String title, String author, String category, int page, int size) {
         EntityManager em = JPAUtil.createEntityManager();
         try {
             // the query is built piece by piece so that blank filters are skipped;
             // values are always passed as parameters, never concatenated (SQL injection)
-            StringBuilder jpql = new StringBuilder("SELECT b FROM Book b WHERE 1=1");
+            StringBuilder where = new StringBuilder(" WHERE 1=1");
             List<String[]> params = new ArrayList<>();
             if (notBlank(title)) {
-                jpql.append(" AND LOWER(b.title) LIKE :title ESCAPE '!'");
+                where.append(" AND LOWER(b.title) LIKE :title ESCAPE '!'");
                 params.add(new String[]{"title", title});
             }
             if (notBlank(author)) {
-                jpql.append(" AND LOWER(b.author) LIKE :author ESCAPE '!'");
+                where.append(" AND LOWER(b.author) LIKE :author ESCAPE '!'");
                 params.add(new String[]{"author", author});
             }
             if (notBlank(category)) {
-                jpql.append(" AND LOWER(b.category) = :category");
+                where.append(" AND LOWER(b.category) = :category");
                 params.add(new String[]{"category", category});
             }
-            jpql.append(" ORDER BY b.title");
-
-            TypedQuery<Book> q = em.createQuery(jpql.toString(), Book.class);
+            TypedQuery<Book> q = em.createQuery("SELECT b FROM Book b" + where + " ORDER BY b.title, b.id", Book.class);
+            TypedQuery<Long> c = em.createQuery("SELECT COUNT(b) FROM Book b" + where, Long.class);
             for (String[] p : params) {
                 String value = p[1].trim().toLowerCase();
                 // % and _ typed by the user are searched as text, not as wildcards
-                q.setParameter(p[0], p[0].equals("category") ? value
-                        : "%" + value.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
+                String v = p[0].equals("category") ? value
+                        : "%" + value.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+                q.setParameter(p[0], v);
+                c.setParameter(p[0], v);
             }
-            return q.getResultList();
+            if (size != Integer.MAX_VALUE) q.setFirstResult(Math.max(0, page) * size).setMaxResults(size);
+            List<Book> books = q.getResultList();
+            long total = size == Integer.MAX_VALUE ? books.size() : c.getSingleResult();
+            return new Page(books, total);
         } finally {
             em.close();
         }

@@ -20,6 +20,8 @@ public class BookService {
 
     /** Column sizes of the books table (database/library_db.sql); longer text would fail in MySQL. */
     static final int MAX_TITLE = 200, MAX_AUTHOR = 150, MAX_ISBN = 20, MAX_CATEGORY = 80;
+    /** Upper bound for copies of one title (keeps typing mistakes such as 50000 out). */
+    static final int MAX_COPIES = 1000;
 
     /** Test seam: called with the EntityManager right after an edit/delete transaction begins. */
     private Consumer<EntityManager> transactionStarted = em -> { };
@@ -35,8 +37,9 @@ public class BookService {
         text(b.getAuthor(), "Author", MAX_AUTHOR, errors);
         text(b.getIsbn(), "ISBN", MAX_ISBN, errors);
         text(b.getCategory(), "Category", MAX_CATEGORY, errors);
-        if (b.getTotalCopies() < 0)   errors.add("Copies cannot be negative.");
-        if (b.getAvailableCopies() < 0) {
+        if (b.getTotalCopies() < 0)   errors.add("Number of copies must be a whole number, 0 or more.");
+        else if (b.getTotalCopies() > MAX_COPIES) errors.add("Number of copies cannot be more than " + MAX_COPIES + ".");
+        if (b.getTotalCopies() >= 0 && b.getAvailableCopies() < 0) {
             errors.add("Total copies cannot be less than the copies currently borrowed.");
         }
         return errors;
@@ -133,6 +136,11 @@ public class BookService {
 
     public List<Book> search(String title, String author, String category) {
         return dao.search(title, author, category);
+    }
+
+    /** One page of the book list (NFR-01: the list stays small with 10 000 books). */
+    public BookDao.Page searchPage(String title, String author, String category, int page, int size) {
+        return dao.search(title, author, category, page, size);
     }
 
     public List<String> getCategories() { return dao.findCategories(); }

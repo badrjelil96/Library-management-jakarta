@@ -55,5 +55,13 @@
     <c:if test="${empty books}"><tr><td colspan="8">No books found.</td></tr></c:if>
 </table>
 </div>
+<c:if test="${total > 0}">
+<c:url var="base" value="/books"><c:param name="title" value="${title}"/><c:param name="author" value="${author}"/><c:param name="category" value="${category}"/></c:url>
+<nav class="pager" aria-label="Pages">
+    <span class="muted">${total} book(s) · page ${page} of ${pages}</span>
+    <c:if test="${page > 1}"><a class="btn btn-light" href="${base}&page=1">&laquo; First</a><a class="btn btn-light" href="${base}&page=${page - 1}">&lsaquo; Previous</a></c:if>
+    <c:if test="${page < pages}"><a class="btn btn-light" href="${base}&page=${page + 1}">Next &rsaquo;</a><a class="btn btn-light" href="${base}&page=${pages}">Last &raquo;</a></c:if>
+</nav>
+</c:if>
 </div>
 <%@ include file="/WEB-INF/views/_bottom.jspf" %>

@@ -13,7 +13,7 @@
     <div class="field"><label>Author</label><input type="text" name="author" required maxlength="150" value="<c:out value='${book.author}'/>"></div>
     <div class="field"><label>ISBN</label><input type="text" name="isbn" required maxlength="20" value="<c:out value='${book.isbn}'/>"></div>
     <div class="field"><label>Category</label><input type="text" name="category" required maxlength="80" value="<c:out value='${book.category}'/>"></div>
-    <div class="field"><label>Total copies</label><input type="number" name="totalCopies" required min="0" value="${book.totalCopies}"></div>
+    <div class="field"><label>Total copies</label><input type="number" name="totalCopies" required min="0" max="1000" step="1" value="${book.totalCopies}"></div>
     <button class="btn" type="submit">Save</button>
     <a class="btn btn-light" href="${pageContext.request.contextPath}/books">Cancel</a>
 </form>

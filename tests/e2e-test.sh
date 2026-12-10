@@ -52,6 +52,9 @@ check "FR-06 admin adds a librarian" "$(add librarian1 'Test+Librarian' LIBRARIA
 check "FR-06 admin adds a teacher" "$(add teacher1 'Test+Teacher' TEACHER)" "User teacher1 created"
 check "FR-06 admin adds a student" "$(add student2 'Second+Student' STUDENT)" "User student2 created"
 check "FR-06 duplicate username refused" "$(add teacher1 'Again' TEACHER)" "already taken"
+check "FR-06 admin edits a member's name and email" "$(post $A /admin/users "csrf=$(csrf)&action=edit&id=$(uid teacher1)&fullName=Test+Teacher&email=teacher1%40uni.test")" "Details of Test Teacher saved"
+check "FR-06 edit stored" "$(sql "SELECT email FROM users WHERE username='teacher1'")" "^teacher1@uni.test$"
+check "FR-06 edit refuses a bad email" "$(post $A /admin/users "csrf=$(csrf)&action=edit&id=$(uid teacher1)&fullName=Test+Teacher&email=not-an-email")" "Email is not valid"
 check "FR-01 student registers" "$(curl -s -L "$B/register" --data-urlencode username=student1 --data-urlencode 'fullName=Test Student' --data-urlencode email=s1@example.test --data-urlencode "password=$PW" --data-urlencode "confirm=$PW")" "Account created"
 check "FR-01 registered as STUDENT" "$(sql "SELECT role FROM users WHERE username='student1'")" "^STUDENT$"
 check "FR-01 short password refused" "$(curl -s "$B/register" --data 'username=bad1&fullName=Bob+Short&password=short&confirm=short')" "at least 8 characters"
@@ -71,6 +74,8 @@ check "FR-07 librarian adds a book" "$(post $L /books 'action=save&title=Test+Bo
 check "FR-14 duplicate ISBN refused" "$(post $L /books 'action=save&title=Other&author=X&isbn=TEST-1&category=Test&totalCopies=1')" "ISBN already exists"
 X=$(bid TEST-1)
 check "FR-13 available = total on add" "$(sql "SELECT available_copies FROM books WHERE id=$X")" "^1$"
+check "copies must be a number" "$(post $L /books 'action=save&title=Bad&author=X&isbn=BAD-1&category=Test&totalCopies=abc')" "must be a whole number"
+check "NFR-01 book list is paged (page 1 of 1 here)" "$(get $S /books)" "page 1 of 1"
 
 echo "== Module 3: borrow, renew, return"
 C1=$(bid 9780132350884); C2=$(bid 9780262046305); C3=$(bid 9780132774208); C4=$(bid 9780134685991)
@@ -142,6 +147,8 @@ check "FR-27 monthly statistics" "$R" "Monthly borrowing"
 check "reports show paid fines" "$R" "50.00 RMB paid"
 
 echo "== Security and accounts"
+check "member edits own details in Profile" "$(post $T /profile "action=details&fullName=Test+Teacher&email=t1%40uni.test")" "Your details were saved"
+check "Profile details stored" "$(sql "SELECT email FROM users WHERE username='teacher1'")" "^t1@uni.test$"
 check "member stats API hides the member count" "$(get $T /api/stats)" '^{"titles"'
 check "staff stats API has the member count" "$(get $L /api/stats)" '^{"users":'
 check "too long book title refused with a message (no 500)" "$(post $L /books "action=save&title=$(printf 'x%.0s' $(seq 1 201))&author=A&isbn=LONG-1&category=Test&totalCopies=1")" "Title is too long"
@@ -161,9 +168,12 @@ check "pages are UTF-8 (title not garbled)" "$(get $A /dashboard)" "Dashboard ·
 check "staff menu has no member-only links" "$(get $L /dashboard | grep -c 'href="[^"]*/loans/my"')" "^0$"
 check "member menu has My fines" "$(get $T /dashboard)" 'href="[^"]*/fines"'
 check "FR-06 admin disables student2" "$(post $A /admin/users "csrf=$(csrf)&action=toggle&id=$(uid student2)&to=DISABLED")" "Account disabled"
-check "BR-06 disabled account cannot borrow" "$(post $S2 /loans/borrow bookId=$C4)" "account is disabled"
+check "BR-06 disabled account is logged out at once (open session)" "$(curl -s -o /dev/null -w '%{redirect_url}' -b $S2 "$B/loans/my")" "/login"
 check "BR-06 disabled account cannot log in" "$(curl -s "$B/login" --data-urlencode username=student2 --data-urlencode "password=$PW")" "Wrong username or password"
 check "admin cannot disable himself" "$(post $A /admin/users "csrf=$(csrf)&action=toggle&id=$(uid admin)&to=DISABLED")" "cannot change your own account"
+check "role change applies at once: librarian set to STUDENT loses /admin (403)" "$(post $A /admin/users "csrf=$(csrf)&action=role&id=$(uid librarian1)&role=STUDENT" >/dev/null; code $L /admin/fines)" "403"
+post $A /admin/users "csrf=$(csrf)&action=role&id=$(uid librarian1)&role=LIBRARIAN" >/dev/null
+check "role given back: librarian opens /admin again" "$(code $L /admin/fines)" "200"
 check "XSS: names are escaped" "$(curl -s "$B/register" --data-urlencode username=xss1 --data-urlencode 'fullName=<script>x</script>' --data-urlencode "password=$PW" --data-urlencode "confirm=$PW" >/dev/null; get $A '/admin/users?q=xss1')" "&lt;script&gt;"
 curl -s -o /dev/null -b $S -c $S "$B/logout"
 check "after logout -> /login" "$(curl -s -o /dev/null -w '%{redirect_url}' -b $S "$B/loans/my")" "/login"

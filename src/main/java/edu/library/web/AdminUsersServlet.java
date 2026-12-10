@@ -1,5 +1,7 @@
 package edu.library.web;
 
+import edu.library.util.UserRules;
+
 import edu.library.dao.UserDao;
 import edu.library.model.User;
 import edu.library.util.CurrentUser;
@@ -54,6 +56,14 @@ public class AdminUsersServlet extends HttpServlet {
             String action = String.valueOf(req.getParameter("action"));
             if ("create".equals(action)) {
                 create(req, s);
+            } else if ("edit".equals(action)) {
+                // FR-06: the admin edits a member's name and email (also allowed on his own account).
+                int id = Integer.parseInt(req.getParameter("id"));
+                String n = t(req.getParameter("fullName")), e = t(req.getParameter("email"));
+                String err = UserRules.checkDetails(n, e);
+                if (err != null) s.setAttribute("flashErr", err);
+                else if (dao.findById(id) == null) s.setAttribute("flashErr", "User not found.");
+                else { dao.updateDetails(id, n, e); s.setAttribute("flashOk", "Details of " + n + " saved."); }
             } else {
                 int id = Integer.parseInt(req.getParameter("id"));
                 if (me.getId() != null && me.getId() == id) {
@@ -84,7 +94,7 @@ public class AdminUsersServlet extends HttpServlet {
             s.setAttribute("flashErr", "Invalid request.");
         } catch (RuntimeException e) {
             getServletContext().log("User admin action failed", e);
-            s.setAttribute("flashErr", "The operation failed. A duplicate username or email is the usual cause.");
+            s.setAttribute("flashErr", "The operation failed. A username that is already taken is the usual cause.");
         }
         resp.sendRedirect(req.getContextPath() + "/admin/users");
     }
@@ -94,8 +104,7 @@ public class AdminUsersServlet extends HttpServlet {
                 e = t(req.getParameter("email")), r = req.getParameter("role"), p = req.getParameter("password");
         String err = null;
         if (!USERNAME.matcher(u).matches()) err = "Username: 3–30 letters, digits, dot, dash or underscore.";
-        else if (n.length() < 2 || n.length() > 100) err = "Full name must be 2–100 characters.";
-        else if (!e.isEmpty() && (e.length() > 100 || !e.contains("@"))) err = "Email is not valid.";
+        else if (UserRules.checkDetails(n, e) != null) err = UserRules.checkDetails(n, e);
         else if (r == null || !ROLES.contains(r)) err = "Choose a valid role.";
         else if (p == null || p.length() < 8) err = "Password must be at least 8 characters.";
         else if (dao.usernameExists(u)) err = "That username is already taken.";

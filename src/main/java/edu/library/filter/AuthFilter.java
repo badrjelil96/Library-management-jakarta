@@ -1,5 +1,6 @@
 package edu.library.filter;
 
+import edu.library.dao.UserDao;
 import edu.library.model.User;
 import edu.library.util.CurrentUser;
 import jakarta.servlet.*;
@@ -39,10 +40,16 @@ public class AuthFilter implements Filter {
         }
         HttpSession s = req.getSession(false);
         User u = s == null ? null : (User) s.getAttribute(CurrentUser.SESSION_KEY);
-        if (u == null || !"ACTIVE".equals(u.getStatus())) {
+        // Read the account again: a disabled account or a changed role must apply at once,
+        // not only after the next login (and Profile needs the current password hash).
+        User now = u == null ? null : new UserDao().findById(u.getId());
+        if (now == null || !"ACTIVE".equals(now.getStatus())) {
+            if (s != null) s.invalidate();
             resp.sendRedirect(req.getContextPath() + "/login");
             return;
         }
+        s.setAttribute(CurrentUser.SESSION_KEY, now);
+        u = now;
         boolean admin = "ADMIN".equals(u.getRole());
         boolean staff = admin || "LIBRARIAN".equals(u.getRole());
         if ((path.startsWith("/admin/users") && !admin) || (path.startsWith("/admin/") && !staff)) {

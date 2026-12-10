@@ -1,5 +1,7 @@
 package edu.library.web;
 
+import edu.library.util.UserRules;
+
 import edu.library.dao.UserDao;
 import edu.library.util.PasswordUtil;
 import jakarta.servlet.ServletException;
@@ -32,8 +34,7 @@ public class RegisterServlet extends HttpServlet {
                 c = req.getParameter("confirm");
         String err = null;
         if (!USERNAME.matcher(u).matches()) err = "Username: 3–30 letters, digits, dot, dash or underscore.";
-        else if (n.length() < 2 || n.length() > 100) err = "Full name must be 2–100 characters.";
-        else if (!e.isEmpty() && (e.length() > 100 || !e.contains("@"))) err = "Email is not valid.";
+        else if (UserRules.checkDetails(n, e) != null) err = UserRules.checkDetails(n, e);
         else if (p == null || p.length() < 8) err = "Password must be at least 8 characters.";
         else if (!p.equals(c)) err = "Passwords do not match.";
         else if (dao.usernameExists(u)) err = "That username is already taken.";
@@ -44,7 +45,7 @@ public class RegisterServlet extends HttpServlet {
                 resp.sendRedirect(req.getContextPath() + "/login?registered=1");
                 return;
             } catch (RuntimeException ex) {
-                err = "Username or email is already used.";
+                err = "That username is already taken.";
             }
         }
         req.setAttribute("error", err);
