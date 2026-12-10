@@ -14,13 +14,13 @@ rows are results of earlier runs, kept for reference.
 
 | Suite | Commit tested | Date | Result | Status |
 |---|---|---|---|---|
-| JUnit `BorrowPolicyRaceTest` (14 tests, `mvn test` with the test DB, lock tables readable) | `6fa2f6f` | 10/12/2026 | **14 / 14 passed**, 0 skipped | run at this commit |
+| JUnit `BorrowPolicyRaceTest` (14) + `BookEditRaceTest` (6), `mvn test` with the test DB, lock tables readable | `975d7ac` | 10/12/2026 | **20 / 20 passed**, 0 skipped | run at this commit |
 | JUnit, repeated runs (stability) | `1f081ef` | 10/12/2026 | 6 runs, all 14 / 14 | earlier run; the borrow code has not changed since |
-| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `6fa2f6f` | 10/12/2026 | **96 / 96 passed**; no request caused an error in the Tomcat log (the only stack trace is Tomcat's usual notice about the MySQL driver thread of the previous, undeployed version) | run at this commit |
-| Browser check: member opens a book page and borrows through the form; staff pages; mobile width | `6fa2f6f` / `58da69b` | 10/12/2026 | no problem found | manual |
+| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `975d7ac` | 10/12/2026 | **101 / 101 passed**; nothing in the Tomcat log during the redeploy and the run (no exception, no thread-leak warning) | run at this commit |
+| Browser check: catalogue window per book (member: Borrow, or Reserve with no free copy; staff: Manage), reserve through the form, borrow through the form, staff pages, mobile width | `975d7ac` / `6fa2f6f` / `58da69b` | 10/12/2026 | no problem found | manual |
 | Concurrency script (section 3) | `c93bd92` | 08/12/2026 | 25 / 25 passed | earlier run; **not re-run** since, and the script is not in the repository |
 
-`6fa2f6f` is `main` merged in (`58da69b`: Badr's login and user pages, Othman's book permissions) plus the fixes in section 5. Commits after `6fa2f6f` change only this report.
+`58da69b` merged `main` (Badr's login and user pages, Othman's book permissions); `6fa2f6f` and `975d7ac` fixed what section 5 lists. Commits after `975d7ac` change only this report.
 
 ## 1. How the tests are run
 
@@ -38,7 +38,7 @@ librarian, teacher and students, then tests every module in the order of a norma
 
 ## 2. End-to-end test cases
 
-Generated from the run of `6fa2f6f` (96 cases).
+Generated from the run of `975d7ac` (101 cases).
 
 ### Module 1: setup, accounts, roles
 
@@ -151,25 +151,30 @@ Generated from the run of `6fa2f6f` (96 cases).
 
 | # | Test case | Result |
 |---|---|---|
-| 78 | CSRF: borrow without token refused (403) | PASS |
-| 79 | CSRF: borrow with a wrong token refused (403) | PASS |
-| 80 | CSRF: book delete without token refused (403) | PASS |
-| 81 | CSRF: every POST form on the staff book list has the token | PASS |
-| 82 | member can open book details (no 403) | PASS |
-| 83 | details page offers Borrow or Reserve to members | PASS |
-| 84 | UTF-8 form data kept (Arabic book title) | PASS |
-| 85 | login without a session cookie works (no 500) | PASS |
-| 86 | no /db-test page (404) | PASS |
-| 87 | pages are UTF-8 (title not garbled) | PASS |
-| 88 | staff menu has no member-only links | PASS |
-| 89 | member menu has My fines | PASS |
-| 90 | FR-06 admin disables student2 | PASS |
-| 91 | BR-06 disabled account cannot borrow | PASS |
-| 92 | BR-06 disabled account cannot log in | PASS |
-| 93 | admin cannot disable himself | PASS |
-| 94 | XSS: names are escaped | PASS |
-| 95 | after logout -> /login | PASS |
-| 96 | NFR-09 copies never negative | PASS |
+| 78 | member stats API hides the member count | PASS |
+| 79 | staff stats API has the member count | PASS |
+| 80 | too long book title refused with a message (no 500) | PASS |
+| 81 | % in book search is text, not a wildcard | PASS |
+| 82 | lockout after 5 wrong passwords | PASS |
+| 83 | CSRF: borrow without token refused (403) | PASS |
+| 84 | CSRF: borrow with a wrong token refused (403) | PASS |
+| 85 | CSRF: book delete without token refused (403) | PASS |
+| 86 | CSRF: every POST form on the staff book list has the token | PASS |
+| 87 | member can open book details (no 403) | PASS |
+| 88 | details page offers Borrow or Reserve to members | PASS |
+| 89 | UTF-8 form data kept (Arabic book title) | PASS |
+| 90 | login without a session cookie works (no 500) | PASS |
+| 91 | no /db-test page (404) | PASS |
+| 92 | pages are UTF-8 (title not garbled) | PASS |
+| 93 | staff menu has no member-only links | PASS |
+| 94 | member menu has My fines | PASS |
+| 95 | FR-06 admin disables student2 | PASS |
+| 96 | BR-06 disabled account cannot borrow | PASS |
+| 97 | BR-06 disabled account cannot log in | PASS |
+| 98 | admin cannot disable himself | PASS |
+| 99 | XSS: names are escaped | PASS |
+| 100 | after logout -> /login | PASS |
+| 101 | NFR-09 copies never negative | PASS |
 
 ## 3. Concurrency test (NFR-06, NFR-09)
 
@@ -269,6 +274,21 @@ Lock order used everywhere: member row → loan row → book row. Fine creation 
 Reserving locks the member, then the book. Promoting or expiring reservations locks the book
 (in id order).
 
+### Editing or deleting a book during a borrow (`BookEditRaceTest`, `975d7ac`)
+
+Same method as the overlap tests above (lock tables, worker thread matched, no sleep).
+Transaction A does what a borrow does: it locks the book row, takes one copy and writes the loan,
+without committing. The librarian's edit or delete runs in a worker thread and must wait for A.
+
+| Test | Expected | Without the lock (mutation, not committed) | `975d7ac` |
+|---|---|---|---|
+| edit during a borrow keeps the borrowed copy (3 copies, 1 borrowed → 2 available) | 2 available | FAIL: 3 available, the borrow was lost | PASS |
+| edit to 0 copies during a borrow | refused: total below borrowed | FAIL: accepted | PASS |
+| delete during a borrow | refused: 1 copy borrowed | PASS | PASS |
+| title longer than 200 characters | clear message | – | PASS |
+| delete a book with loan history | refused | – | PASS |
+| `%` and `_` in the search | searched as text | – | PASS |
+
 ### Open point: fine amount (not final)
 
 The code and the tests use **10 RMB per overdue day, no maximum** (`FineService.FINE_PER_DAY`;
@@ -317,3 +337,9 @@ fine tests above verify only the 10 RMB/day rule. If the supervisor chooses the 
 | Members got 403 on a book's page, so they could not reach Borrow / Reserve there | details open to every logged-in user; edit and delete stay staff only (`6fa2f6f`) |
 | Only the user-management forms were protected against CSRF | token checked for every POST of a logged-in user, field added to every form (`6fa2f6f`) |
 | Form data read before UTF-8 was set would turn Arabic text into `?` | the filter sets UTF-8 before reading any parameter; tested with an Arabic title (`6fa2f6f`) |
+| Editing a book while a member borrowed it lost the borrow (available count written back from an old read) | edit and delete lock the book row and read the borrowed count from it (`975d7ac`) |
+| Book title, author, ISBN or category longer than the column gave HTTP 500 | clear message with the maximum length (`975d7ac`) |
+| Catalogue: "Borrow" went to the borrow page without the book; no Reserve; staff saw Borrow | button per book: Borrow / Reserve / Manage this book (`975d7ac`) |
+| Trying 10 000 made-up usernames cleared every login lockout | only quiet, unlocked entries are dropped; old failures expire (`975d7ac`) |
+| `/api/stats` gave the number of members to every user | staff only (`975d7ac`) |
+| Each redeploy left the JPA pool and the MySQL driver thread running (memory leak) | closed when the application stops (`975d7ac`) |
