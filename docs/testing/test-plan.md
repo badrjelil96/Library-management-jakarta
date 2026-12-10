@@ -108,13 +108,13 @@ Test names are those printed by the scripts (`PASS  <name>`) and the JUnit metho
 | FR-15 | Borrow if a copy is available | e2e: "FR-15 borrow", "BR-07 same book twice refused"; concurrency: "two members take the last copy -> 1 loan" |
 | FR-16 | Refuse at the borrowing limit | e2e: "FR-16 4th book refused (limit 3)"; unit: `limitsAndLoanPeriodsByRole`; concurrency: "two requests at the limit (2 of 3) -> 3 open loans, not 4" |
 | FR-17 | Borrow date and due date | e2e: "FR-17 due date = 14 days", "teacher loan = 30 days"; unit: `limitsAndLoanPeriodsByRole` |
-| FR-18 | Librarian records a return | e2e: "FR-18 librarian finds the loan", "FR-18 on-time return", "FR-18 copies back to 3"; concurrency: "two staff record two returns …" |
+| FR-18 | Librarian records a return | e2e: "FR-18 librarian finds the loan", "FR-18 on-time return", "FR-18 copies back to 3"; concurrency: "two staff record two returns …"; JUnit: `returnIsRolledBackWhenTheFineCannotBeCreated` |
 | FR-19 | Renew once if not reserved | e2e: "FR-19 renew once", "FR-19 second renew refused", "RN-04 renewal refused while others wait", "RN-04 unpaid fine blocks renewal"; JUnit: renew re-check tests |
 | FR-20 | Borrowing history | e2e: "FR-20 history" |
 | FR-21 | Automatic fine, 10 RMB per day | e2e: "FR-21 late return creates a 50 RMB fine", "FR-21 fine stored once"; unit: `fineIsTenRmbPerLateDayWithoutMaximum`, `noFineWithoutLateDays`, `overdueAndDaysLate` |
 | FR-22 | See unpaid fines; librarian marks paid | e2e: "FR-22 member sees unpaid fine", "FR-22 dashboard warns about fines", "FR-22 librarian sees unpaid fines", "FR-22 student cannot mark paid (403)", "FR-22 librarian marks paid", "FR-22 cannot pay twice", "BR-04 unpaid fine blocks borrowing", "BR-04 member can borrow again" |
 | FR-23 | Reserve a book with no free copy | e2e: "FR-23 reserve refused while a copy is free", "FR-23 student2 reserves", "FR-23 reserve twice refused", "FR-23 student1 reserves (2nd in queue)", "queue position shown", "cancel READY reservation" |
-| FR-24 | Notify when a reserved book is back | e2e: "FR-24 first in queue is READY", "FR-24 notification on dashboard", "BR-09 kept copy refused to others", "next member becomes READY", "READY member borrows the kept copy", "reservation FULFILLED", "RS-03 old READY reservation expires", "dashboard reminder for a late loan", "dashboard reminder: loan due tomorrow" |
+| FR-24 | Notify when a reserved book is back | JUnit: `lateReturnWritesFineAndKeptCopyInTheSameTransaction`; e2e: "FR-24 first in queue is READY", "FR-24 notification on dashboard", "BR-09 kept copy refused to others", "next member becomes READY", "READY member borrows the kept copy", "reservation FULFILLED", "RS-03 old READY reservation expires", "dashboard reminder for a late loan", "dashboard reminder: loan due tomorrow" |
 | FR-25 | Most borrowed books, most active members | e2e: "FR-25 most borrowed books", "FR-25 most active members" |
 | FR-26 | Overdue loans | e2e: "FR-26 report lists the overdue loan", "overdue shown to the member", "BR-05 overdue book blocks borrowing" |
 | FR-27 | Monthly statistics | e2e: "FR-27 monthly statistics", "reports show paid fines" |
@@ -128,7 +128,7 @@ Test names are those printed by the scripts (`PASS  <name>`) and the JUnit metho
 | NFR-03 | Access control on the server | e2e: all "FR-05 …" and "CSRF: …" cases (requests sent directly, not through the page), "BR-06 disabled account is logged out at once (open session)", "role change applies at once …", "member stats API hides the member count" |
 | NFR-04 | Usable without training; clear errors | every refusal test checks the message shown; manual checklist M1 – M8 |
 | NFR-05 | Chrome, Firefox, Edge, mobile | manual checklist (section 6); e2e: "pages are UTF-8 (title not garbled)" |
-| NFR-06 | Loan never recorded without the stock | e2e: "NFR-06 copies 3 -> 2"; JUnit: all 20 database tests; concurrency script |
+| NFR-06 | Loan never recorded without the stock | e2e: "NFR-06 copies 3 -> 2"; JUnit: all 22 database tests, in particular `returnIsRolledBackWhenTheFineCannotBeCreated` and `lateReturnWritesFineAndKeptCopyInTheSameTransaction`; concurrency script |
 | NFR-07 | Layered code, coding standards | review of each pull request against `CODING_STANDARDS.md` |
 | NFR-08 | Tomcat 10.1, Java 21 | every run uses Tomcat 10.1.34 and Java 21 (section 4) |
 | NFR-09 | Copies never negative or above total | e2e: "NFR-09 copies never negative"; concurrency: all cases and the final NFR-09 check; JUnit: `BookEditRaceTest` |

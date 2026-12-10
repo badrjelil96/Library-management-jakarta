@@ -16,14 +16,14 @@ rows are results of earlier runs, kept for reference.
 
 | Suite | Commit tested | Date | Result | Status |
 |---|---|---|---|---|
-| JUnit: unit tests without database (`BusinessRulesTest` 9, `SecurityUtilTest` 5) + database tests (`BorrowPolicyRaceTest` 14, `BookEditRaceTest` 6), `mvn test` with the test DB, lock tables readable | `72438c2` | 10/12/2026 | **34 / 34 passed**, 0 skipped (without the DB variables: the 14 unit tests pass, the 20 DB tests are skipped) | run at this commit |
+| JUnit: unit tests without database (`BusinessRulesTest` 9, `SecurityUtilTest` 5) + database tests (`BorrowPolicyRaceTest` 16, `BookEditRaceTest` 6), `mvn test` with the test DB, lock tables readable | `4a0b091` | 11/12/2026 | **36 / 36 passed**, 0 skipped (without the DB variables: the 14 unit tests pass, the 22 DB tests are skipped) | run at this commit |
 | JUnit, repeated runs (stability) | `1f081ef` | 10/12/2026 | 6 runs, all 14 / 14 | earlier run; the borrow code has not changed since |
-| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `72438c2` | 10/12/2026 | **114 / 114 passed**; nothing in the Tomcat log during the redeploy and the run (no exception, no thread-leak warning) | run at this commit |
+| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `4a0b091` | 11/12/2026 | **114 / 114 passed**; nothing in the Tomcat log during the redeploy and the run (no exception, no thread-leak warning) | run at this commit |
 | NFR-01 with 10 000 books (see section 4) | `5236b93` code, measured just before the commit (only CSS changed after) | 10/12/2026 | every page and search under 0.2 s on the server | run |
 | Browser check: admin Edit form, Profile details, book list pages, mobile width; catalogue window per book (member: Borrow, or Reserve with no free copy; staff: Manage), reserve through the form, borrow through the form, staff pages, mobile width | `f710304` / `5236b93` / `975d7ac` / `6fa2f6f` / `58da69b` | 10/12/2026 | no problem found (also: Log out button) | manual |
-| Concurrency `tests/concurrency-test.sh`, 5 rounds, after the e2e run (section 3) | `72438c2` | 10/12/2026 | **36 / 36 passed** (mutation at `f710304`, row locks removed: 12 / 36 fail; the borrow code has not changed since) | run at this commit |
+| Concurrency `tests/concurrency-test.sh`, 5 rounds, after the e2e run (section 3) | `4a0b091` | 11/12/2026 | **36 / 36 passed** (mutation at `f710304`, row locks removed: 12 / 36 fail; the locks of borrow and return are the same since) | run at this commit |
 
-`58da69b` merged `main` (Badr's login and user pages, Othman's book permissions); `6fa2f6f`, `975d7ac`, `5236b93`, `f710304` and `72438c2` fixed and added what section 5 lists. Commits after `72438c2` change only this report.
+`58da69b` merged `main` (Badr's login and user pages, Othman's book permissions); `6fa2f6f`, `975d7ac`, `5236b93`, `f710304`, `72438c2` and `4a0b091` fixed and added what section 5 lists. Commits after `4a0b091` change only this report.
 
 ## 1. How the tests are run
 
@@ -41,7 +41,7 @@ librarian, teacher and students, then tests every module in the order of a norma
 
 ## 2. End-to-end test cases
 
-Generated from the run of `72438c2` (114 cases).
+Generated from the run of `4a0b091` (114 cases).
 
 ### Module 1: setup, accounts, roles
 
@@ -198,7 +198,7 @@ Generated from the run of `72438c2` (114 cases).
 database. Run after the e2e test on the same database:
 `TEST_PASSWORD=<same> MYSQL="mysql -u root" bash tests/concurrency-test.sh 5` (5 rounds).
 
-| Case | Expected | Result at `72438c2` (5 rounds) | Row locks removed (mutation, not committed) |
+| Case | Expected | Result at `4a0b091` (5 rounds) | Row locks removed (mutation, not committed) |
 |---|---|---|---|
 | Six requests of one student for the same book at the same moment | 1 loan, 2 of 3 copies left | PASS ×5 | 1 loan expected, 2 or 3 created in 4 rounds |
 | Two members take the last copy at the same moment | 1 loan, 0 copies left | PASS ×5 | 2 loans for 1 copy in 2 rounds |
@@ -368,5 +368,6 @@ and the fine tests check the final rule.
 | `GET /logout` logged the member out, so any website could do it with a link or an image | logout is a POST with the CSRF token; GET only asks (`f710304`) |
 | Book list: the member button "View / Borrow" wrapped onto two lines and was cut off (found by a user) | buttons in tables stay on one line; "Borrow" or "Reserve" (`72438c2`) |
 | No reminder before the due date (survey: 30% forget it) | dashboard reminders: due today / tomorrow / in 2 days, and late loans (`72438c2`) |
+| The return was committed before the fine and the READY reservation (separate transactions): for a moment the returned copy was free and kept for nobody, so another member could take the copy of the first member in the queue; a stop in between left a late return without fine | return, fine and READY reservation in one transaction; 2 JUnit tests, which fail with the old behaviour (mutation, not committed) (`4a0b091`) |
 | Number of copies that is not a whole number was saved as 0 | refused with a message; at most 1000 copies per title (`5236b93`) |
 | Each redeploy left the JPA pool and the MySQL driver thread running (memory leak) | closed when the application stops (`975d7ac`) |
