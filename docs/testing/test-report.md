@@ -299,19 +299,19 @@ without committing. The librarian's edit or delete runs in a worker thread and m
 | delete a book with loan history | refused | – | PASS |
 | `%` and `_` in the search | searched as text | – | PASS |
 
-### Open point: fine amount (not final)
+### Fine amount (decided)
 
 The code and the tests use **10 RMB per overdue day, no maximum** (`FineService.FINE_PER_DAY`;
-e2e case 45 expects 50 RMB for 5 days late). This value comes from the Requirements Document in
+e2e case 51 expects 50 RMB for 5 days late). This value comes from the Requirements Document in
 `docs/` (FR-21, page 6, repeated on page 8).
 
 The earlier design draft on `main` (`docs/detailed-design/01-business-rules.md`, FN-01/FN-02)
 proposed **1 MAD per day, at most 50 MAD per loan**. That draft labelled the values as proposals.
 They were replaced by the Requirements Document value in commit `9ec613f`.
 
-This discrepancy is **not resolved**: the supervisor has not confirmed which rule is final. The
-fine tests above verify only the 10 RMB/day rule. If the supervisor chooses the other rule,
-`FINE_PER_DAY`, a cap in `FineService.amountFor`, case 45 and this report must change.
+**Decision (10/12/2026):** the team keeps 10 RMB per overdue day, no maximum, as in the
+Requirements Document (decision D-01 in `docs/decisions.md`). The 1 MAD/day proposal is dropped,
+and the fine tests check the final rule.
 
 ## 4. Non-functional requirements
 
