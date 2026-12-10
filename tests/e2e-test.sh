@@ -40,14 +40,17 @@ check "FR-03 password stored hashed" "$(sql "SELECT password_hash LIKE '%:%' AND
 check "FR-02 wrong password refused" "$(curl -s "$B/login" --data 'username=admin&password=wrong-pass')" "Wrong username or password"
 login $A admin
 check "FR-02 admin logged in" "$(get $A /dashboard)" "Administrator"
-add() { post $A /admin/users "action=add&username=$1&fullName=$2&email=$1@example.test&role=$3&password=$PW"; }
-check "FR-06 admin adds a librarian" "$(add librarian1 'Test+Librarian' LIBRARIAN)" "Member added"
-check "FR-06 admin adds a teacher" "$(add teacher1 'Test+Teacher' TEACHER)" "Member added"
-check "FR-06 admin adds a student" "$(add student2 'Second+Student' STUDENT)" "Member added"
+# User management forms carry a CSRF token taken from the page.
+csrf() { get $A /admin/users | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//; s/"$//'; }
+add() { post $A /admin/users "csrf=$(csrf)&action=create&username=$1&fullName=$2&email=$1@example.test&role=$3&password=$PW"; }
+check "FR-06 user form without CSRF token refused (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $A "$B/admin/users" --data 'action=create&username=x9&fullName=X+Nine&role=STUDENT&password=12345678')" "403"
+check "FR-06 admin adds a librarian" "$(add librarian1 'Test+Librarian' LIBRARIAN)" "User librarian1 created"
+check "FR-06 admin adds a teacher" "$(add teacher1 'Test+Teacher' TEACHER)" "User teacher1 created"
+check "FR-06 admin adds a student" "$(add student2 'Second+Student' STUDENT)" "User student2 created"
 check "FR-06 duplicate username refused" "$(add teacher1 'Again' TEACHER)" "already taken"
-check "FR-01 student registers" "$(curl -s "$B/register" --data-urlencode username=student1 --data-urlencode 'fullName=Test Student' --data-urlencode email=s1@example.test --data-urlencode "password=$PW" --data-urlencode "confirm=$PW")" "Account created"
+check "FR-01 student registers" "$(curl -s -L "$B/register" --data-urlencode username=student1 --data-urlencode 'fullName=Test Student' --data-urlencode email=s1@example.test --data-urlencode "password=$PW" --data-urlencode "confirm=$PW")" "Account created"
 check "FR-01 registered as STUDENT" "$(sql "SELECT role FROM users WHERE username='student1'")" "^STUDENT$"
-check "FR-01 short password refused" "$(curl -s "$B/register" --data 'username=bad1&fullName=B&password=short&confirm=short')" "at least 8 characters"
+check "FR-01 short password refused" "$(curl -s "$B/register" --data 'username=bad1&fullName=Bob+Short&password=short&confirm=short')" "at least 8 characters"
 login $S student1; login $S2 student2; login $T teacher1; login $L librarian1
 check "FR-05 student cannot open members (403)" "$(code $S /admin/users)" "403"
 check "FR-05 librarian cannot open members (403)" "$(code $L /admin/users)" "403"
@@ -135,10 +138,15 @@ check "FR-27 monthly statistics" "$R" "Monthly borrowing"
 check "reports show paid fines" "$R" "50.00 RMB paid"
 
 echo "== Security and accounts"
-check "FR-06 admin disables student2" "$(post $A /admin/users "action=update&id=$(uid student2)&fullName=Second+Student&email=&role=STUDENT&status=DISABLED")" "Member updated"
+check "login without a session cookie works (no 500)" "$(curl -s -o /dev/null -w '%{http_code}' "$B/login" --data-urlencode username=teacher1 --data-urlencode "password=$PW")" "302"
+check "no /db-test page (404)" "$(code $A /db-test)" "404"
+check "pages are UTF-8 (title not garbled)" "$(get $A /dashboard)" "Dashboard · UniLibrary"
+check "staff menu has no member-only links" "$(get $L /dashboard | grep -c 'href="[^"]*/loans/my"')" "^0$"
+check "member menu has My fines" "$(get $T /dashboard)" 'href="[^"]*/fines"'
+check "FR-06 admin disables student2" "$(post $A /admin/users "csrf=$(csrf)&action=toggle&id=$(uid student2)&to=DISABLED")" "Account disabled"
 check "BR-06 disabled account cannot borrow" "$(post $S2 /loans/borrow bookId=$C4)" "account is disabled"
 check "BR-06 disabled account cannot log in" "$(curl -s "$B/login" --data-urlencode username=student2 --data-urlencode "password=$PW")" "Wrong username or password"
-check "admin cannot disable himself" "$(post $A /admin/users "action=update&id=$(uid admin)&fullName=Administrator&email=&role=ADMIN&status=DISABLED")" "cannot remove your own admin role"
+check "admin cannot disable himself" "$(post $A /admin/users "csrf=$(csrf)&action=toggle&id=$(uid admin)&to=DISABLED")" "cannot change your own account"
 check "XSS: names are escaped" "$(curl -s "$B/register" --data-urlencode username=xss1 --data-urlencode 'fullName=<script>x</script>' --data-urlencode "password=$PW" --data-urlencode "confirm=$PW" >/dev/null; get $A '/admin/users?q=xss1')" "&lt;script&gt;"
 curl -s -o /dev/null -b $S -c $S "$B/logout"
 check "after logout -> /login" "$(curl -s -o /dev/null -w '%{redirect_url}' -b $S "$B/loans/my")" "/login"

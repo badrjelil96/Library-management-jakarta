@@ -1,6 +1,8 @@
+
 package edu.library.web;
 
 import edu.library.model.Book;
+import edu.library.model.User;
 import edu.library.service.BookService;
 import edu.library.service.BorrowService;
 import edu.library.util.CurrentUser;
@@ -16,16 +18,12 @@ import java.util.List;
 
 /**
  * Book management controller.
- *   GET  /books                  -> list + search/filter
- *   GET  /books?action=new       -> empty form
- *   GET  /books?action=edit&id=1 -> edit form
- *   GET  /books?action=view&id=1 -> details
- *   POST /books?action=save      -> add or update
- *   POST /books?action=delete    -> delete
- *
- * Everybody logged in can list, search and view books (FR-10 to FR-13).
- * Only LIBRARIAN/ADMIN can add, edit or delete (FR-07 to FR-09, book rule 5);
- * the check is done here on the server, the hidden buttons are only for comfort.
+ * GET  /books                  -> list + search/filter
+ * GET  /books?action=new       -> empty form (Librarian only)
+ * GET  /books?action=edit&id=1 -> edit form (Librarian only)
+ * GET  /books?action=view&id=1 -> details (Librarian only)
+ * POST /books?action=save      -> add or update (Librarian only)
+ * POST /books?action=delete    -> delete (Librarian only)
  */
 @WebServlet("/books")
 public class BookServlet extends HttpServlet {
@@ -36,27 +34,69 @@ public class BookServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
+
+        User user = CurrentUser.get(req);
+
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login");
+            return;
+        }
+
+        boolean isLibrarian = BorrowService.isLibrarian(user);
+
+        req.setAttribute("isLibrarian", isLibrarian);
+
         String action = req.getParameter("action");
-        if (action == null) action = "list";
-        if (("new".equals(action) || "edit".equals(action)) && !isStaff(req, resp)) return;
+
+        if (action == null) {
+            action = "list";
+        }
 
         switch (action) {
             case "new" -> {
+                if (!isLibrarian) {
+                    resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
+
                 req.setAttribute("book", new Book());
                 req.getRequestDispatcher(VIEWS + "form.jsp").forward(req, resp);
             }
+
             case "edit" -> {
-                Book b = service.getBook(parseLong(req.getParameter("id")));
-                if (b == null) { resp.sendRedirect(req.getContextPath() + "/books"); return; }
-                req.setAttribute("book", b);
+                if (!isLibrarian) {
+                    resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
+
+                Book book = service.getBook(parseLong(req.getParameter("id")));
+
+                if (book == null) {
+                    resp.sendRedirect(req.getContextPath() + "/books");
+                    return;
+                }
+
+                req.setAttribute("book", book);
                 req.getRequestDispatcher(VIEWS + "form.jsp").forward(req, resp);
             }
+
             case "view" -> {
-                Book b = service.getBook(parseLong(req.getParameter("id")));
-                if (b == null) { resp.sendRedirect(req.getContextPath() + "/books"); return; }
-                req.setAttribute("book", b);
+                if (!isLibrarian) {
+                    resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
+
+                Book book = service.getBook(parseLong(req.getParameter("id")));
+
+                if (book == null) {
+                    resp.sendRedirect(req.getContextPath() + "/books");
+                    return;
+                }
+
+                req.setAttribute("book", book);
                 req.getRequestDispatcher(VIEWS + "details.jsp").forward(req, resp);
             }
+
             default -> listBooks(req, resp);
         }
     }
@@ -64,20 +104,42 @@ public class BookServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
+
         req.setCharacterEncoding("UTF-8");
-        if (!isStaff(req, resp)) return;
+
+        User user = CurrentUser.get(req);
+
+        if (user == null) {
+            resp.sendRedirect(req.getContextPath() + "/login");
+            return;
+        }
+
         String action = req.getParameter("action");
+
+        if (("save".equals(action) || "delete".equals(action))
+                && !BorrowService.isLibrarian(user)) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+
         HttpSession session = req.getSession();
 
         if ("delete".equals(action)) {
-            List<String> errors = service.deleteBook(parseLong(req.getParameter("id")));
-            session.setAttribute("flash", errors.isEmpty() ? "Book deleted." : String.join(" ", errors));
+            List<String> errors =
+                    service.deleteBook(parseLong(req.getParameter("id")));
+
+            session.setAttribute(
+                    "flash",
+                    errors.isEmpty() ? "Book deleted." : String.join(" ", errors)
+            );
+
             resp.sendRedirect(req.getContextPath() + "/books");
             return;
         }
 
         if ("save".equals(action)) {
             Long id = parseLong(req.getParameter("id"));
+
             String title = trim(req.getParameter("title"));
             String author = trim(req.getParameter("author"));
             String isbn = trim(req.getParameter("isbn"));
@@ -86,28 +148,38 @@ public class BookServlet extends HttpServlet {
 
             List<String> errors;
             Book formBook = new Book(title, author, isbn, category, copies);
+
             if (id == null) {
                 errors = service.addBook(formBook);
             } else {
-                errors = service.updateBook(id, title, author, isbn, category, copies);
+                errors = service.updateBook(
+                        id, title, author, isbn, category, copies
+                );
                 formBook.setId(id);
             }
 
             if (errors.isEmpty()) {
-                session.setAttribute("flash", id == null ? "Book added." : "Book updated.");
+                session.setAttribute(
+                        "flash",
+                        id == null ? "Book added." : "Book updated."
+                );
+
                 resp.sendRedirect(req.getContextPath() + "/books");
             } else {
                 req.setAttribute("book", formBook);
                 req.setAttribute("errors", errors);
                 req.getRequestDispatcher(VIEWS + "form.jsp").forward(req, resp);
             }
+
             return;
         }
+
         resp.sendRedirect(req.getContextPath() + "/books");
     }
 
     private void listBooks(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
+
         String title = req.getParameter("title");
         String author = req.getParameter("author");
         String category = req.getParameter("category");
@@ -119,29 +191,34 @@ public class BookServlet extends HttpServlet {
         req.setAttribute("category", category);
 
         HttpSession session = req.getSession(false);
+
         if (session != null && session.getAttribute("flash") != null) {
             req.setAttribute("flash", session.getAttribute("flash"));
             session.removeAttribute("flash");
         }
+
         req.getRequestDispatcher(VIEWS + "list.jsp").forward(req, resp);
     }
 
-    /** True for LIBRARIAN/ADMIN; otherwise sends 403 and returns false. */
-    private boolean isStaff(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        if (BorrowService.isLibrarian(CurrentUser.get(req))) return true;
-        resp.sendError(HttpServletResponse.SC_FORBIDDEN, "Only librarians can change the catalogue.");
-        return false;
+    private Long parseLong(String value) {
+        try {
+            return (value == null || value.isBlank())
+                    ? null
+                    : Long.valueOf(value);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
-    private Long parseLong(String s) {
-        try { return (s == null || s.isBlank()) ? null : Long.valueOf(s); }
-        catch (NumberFormatException e) { return null; }
+    private int parseInt(String value) {
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
-    private int parseInt(String s) {
-        try { return Integer.parseInt(s.trim()); }
-        catch (Exception e) { return 0; }
+    private String trim(String value) {
+        return value == null ? null : value.trim();
     }
-
-    private String trim(String s) { return s == null ? null : s.trim(); }
 }

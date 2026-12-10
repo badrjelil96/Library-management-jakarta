@@ -8,9 +8,15 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
+    private static final int MAX_FAILS = 5;
+    private static final long LOCK_MS = 5 * 60_000L;
+    private static final Map<String, long[]> FAILS = new ConcurrentHashMap<>(); // [count, lockedUntil]
+
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
@@ -25,18 +31,42 @@ public class LoginServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
-        String username = req.getParameter("username");
+        String username = req.getParameter("username") == null ? "" : req.getParameter("username").trim();
+        if (username.length() > 50) username = username.substring(0, 50);
         String password = req.getParameter("password");
-        User user = username == null ? null : new UserDao().findByUsername(username.trim());
+        // Count failures per username AND client address: someone else typing a wrong password
+        // for your username must not lock you out (5 tries -> 5 min, for that address only).
+        String key = username.toLowerCase() + "|" + req.getRemoteAddr();
+        long now = System.currentTimeMillis();
+
+        long[] f = FAILS.get(key);
+        if (f != null && f[1] > now) {
+            long min = (f[1] - now) / 60_000 + 1;
+            fail(req, resp, "Too many attempts. Try again in " + min + " min.");
+            return;
+        }
+        User user = username.isEmpty() ? null : new UserDao().findByUsername(username);
         if (user != null && "ACTIVE".equals(user.getStatus())
                 && PasswordUtil.verify(password, user.getPasswordHash())) {
-            // New session id after login (prevents session fixation).
+            FAILS.remove(key);
+            // New session id after login (prevents session fixation). Only when a session exists:
+            // changeSessionId() throws (HTTP 500) for a request without one.
             if (req.getSession(false) != null) req.changeSessionId();
             req.getSession().setAttribute(CurrentUser.SESSION_KEY, user);
             resp.sendRedirect(req.getContextPath() + "/dashboard");
-        } else {
-            req.setAttribute("error", "Wrong username or password");
-            req.getRequestDispatcher("/login.jsp").forward(req, resp);
+            return;
         }
+        if (FAILS.size() > 10_000) FAILS.clear();
+        long[] c = FAILS.computeIfAbsent(key, k -> new long[2]);
+        synchronized (c) {
+            if (++c[0] >= MAX_FAILS) { c[1] = now + LOCK_MS; c[0] = 0; }
+        }
+        fail(req, resp, "Wrong username or password");
+    }
+
+    private void fail(HttpServletRequest req, HttpServletResponse resp, String msg)
+            throws ServletException, IOException {
+        req.setAttribute("error", msg);
+        req.getRequestDispatcher("/login.jsp").forward(req, resp);
     }
 }

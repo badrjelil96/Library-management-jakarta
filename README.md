@@ -9,9 +9,9 @@ Java 21 · Jakarta EE 10 (Servlet/JSP, JSTL) · JPA (Hibernate 6) · MySQL 8 · 
 
 | Role | Can do |
 |---|---|
-| Student / Teacher | Register (students), log in, search the catalogue, borrow, renew once, see loans and history, reserve a book with no free copy, see fines, change password |
-| Librarian | Everything about books (add, edit, delete), record returns, fines (mark as paid), open reservations, reports |
-| Admin | Same as librarian + manage members (add, edit role, disable, reset password) |
+| Student / Teacher | Register (students), log in, search the catalogue (interactive Catalogue page with filters and favourites, or the Books list), borrow, renew once, see loans and history, reserve a book with no free copy, see fines, change password |
+| Librarian | Everything about books (add, edit, delete, CSV export), record returns, fines (mark as paid), open reservations, reports |
+| Admin | Same as librarian + manage users (add, change role, disable/enable, temporary password; forms protected against CSRF) |
 
 Rules (from the Requirements Document): students 3 books / 14 days, teachers 5 books / 30 days,
 one renewal per loan, fine 10 RMB per overdue day. A reserved book that comes back is kept 3 days

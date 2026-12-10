@@ -1,6 +1,18 @@
 <%@ page pageEncoding="UTF-8" %>
 </section>
 </main>
+<div class="pal" id="palette" hidden>
+  <div class="palbox">
+    <input id="palq" placeholder="Jump to a page or find a book…" autocomplete="off">
+    <div id="palres"></div>
+    <div class="palfoot">↑ ↓ move · Enter open · Esc close</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
 <script src="<%= request.getContextPath() %>/assets/js/app.js"></script>
+<script src="<%= request.getContextPath() %>/assets/js/fx.js"></script>
+<% String ps = (String) request.getAttribute("pageScript"); if (ps != null) { %>
+<script src="<%= request.getContextPath() %>/assets/js/<%= ps %>"></script>
+<% } %>
 </body>
 </html>

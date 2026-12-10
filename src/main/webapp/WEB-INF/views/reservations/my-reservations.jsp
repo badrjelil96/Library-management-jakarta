@@ -5,9 +5,9 @@
 <div class="loans">
 <c:if test="${not empty flash}"><div class="alert ok"><c:out value="${flash}"/></div></c:if>
 <c:if test="${not empty flashError}"><div class="alert err"><c:out value="${flashError}"/></div></c:if>
-<p class="muted">When a reserved book comes back, it is kept for you for ${holdDays} days. Reserve a book from its page in the catalog when no copy is available.</p>
+<p class="muted">When a reserved book comes back, it is kept for you for ${holdDays} days. When no copy is free, use the <b>Reserve</b> button in the Books list.</p>
 <c:choose>
-    <c:when test="${empty reservations}"><div class="card">You have no reservations. <a href="${pageContext.request.contextPath}/books">Browse the catalog</a>.</div></c:when>
+    <c:when test="${empty reservations}"><div class="card">You have no reservations. <a href="${pageContext.request.contextPath}/books">Open the Books list</a>.</div></c:when>
     <c:otherwise>
         <div class="table-wrap"><table>
             <tr><th>Book</th><th>Reserved on</th><th>Status</th><th>Action</th></tr>

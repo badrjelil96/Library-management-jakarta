@@ -85,7 +85,7 @@ own role rule. Hidden buttons in the pages are only for comfort.
 
 | Module | Member | Main classes | Pages |
 |---|---|---|---|
-| 1 Members, login, roles | Badr | `AuthFilter`, `LoginServlet`, `UserService`, `UserAdminServlet`, `RegisterServlet`, `ProfileServlet` | /login, /register, /setup, /dashboard, /profile, /admin/users |
+| 1 Members, login, roles | Badr | `AuthFilter`, `LoginServlet`, `RegisterServlet`, `AdminUsersServlet`, `SetupServlet` (+ `UserService`), `ProfileServlet`, `UserDao` | /login, /register, /setup, /dashboard, /profile, /admin/users |
 | 2 Books | Othman | `BookService`, `BookDao`, `BookServlet` | /books |
 | 3 Borrowing and returning | Aymane | `BorrowService`, `BorrowRecordDao`, `LoanServlet`, `ReturnServlet` | /loans/*, /admin/returns |
 | 4 Fines and reservations | Hamza | `FineService`, `ReservationService`, `LibraryPolicyHooks` | /fines, /reservations, /admin/fines, /admin/reservations |

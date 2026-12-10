@@ -6,43 +6,76 @@
   edu.library.model.User me = (edu.library.model.User) session.getAttribute(edu.library.util.CurrentUser.SESSION_KEY);
   String ctx = request.getContextPath();
   String role = me.getRole();
-  boolean staff = "ADMIN".equals(role) || "LIBRARIAN".equals(role);
+  boolean admin = "ADMIN".equals(role);
+  boolean staff = admin || "LIBRARIAN".equals(role);
   String act = (String) request.getAttribute("active");
   String ttl = (String) request.getAttribute("pageTitle");
+  String initial = (me.getFullName() == null || me.getFullName().isEmpty()) ? "?" : me.getFullName().substring(0, 1).toUpperCase();
 %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title><%= ttl %> · University Library</title>
+<title><%= esc(ttl) %> · UniLibrary</title>
 <link rel="stylesheet" href="<%= ctx %>/assets/css/app.css">
+<script>
+window.CTX = "<%= ctx %>";
+window.NAV = [
+  {t:"Dashboard",i:"🏠",u:"<%= ctx %>/dashboard"},
+  {t:"Catalogue",i:"🔎",u:"<%= ctx %>/catalog"}
+  <% if (!staff) { %>,{t:"Borrow a book",i:"📥",u:"<%= ctx %>/loans/borrow"},{t:"My loans",i:"📚",u:"<%= ctx %>/loans/my"},
+  {t:"Loan history",i:"🕑",u:"<%= ctx %>/loans/history"},{t:"My reservations",i:"📌",u:"<%= ctx %>/reservations"},
+  {t:"My fines",i:"💰",u:"<%= ctx %>/fines"}<% } else { %>,{t:"Returns",i:"📤",u:"<%= ctx %>/admin/returns"},
+  {t:"Manage books",i:"⚙",u:"<%= ctx %>/books"},{t:"Fines",i:"💰",u:"<%= ctx %>/admin/fines"},
+  {t:"Reservations",i:"📌",u:"<%= ctx %>/admin/reservations"},{t:"Reports",i:"📊",u:"<%= ctx %>/admin/reports"}<% } %>
+  <% if (admin) { %>,{t:"Users",i:"👥",u:"<%= ctx %>/admin/users"}<% } %>
+  ,{t:"My profile",i:"👤",u:"<%= ctx %>/profile"}
+  ,{t:"Log out",i:"🚪",u:"<%= ctx %>/logout"}
+];
+(function(){try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t);
+if(localStorage.getItem('side')==='1')document.documentElement.classList.add('collapsed')}catch(e){}})();
+</script>
 </head>
 <body>
-<aside class="side">
-  <div class="brand">📚 UniLibrary</div>
-  <a class="nav <%= "dashboard".equals(act) ? "on" : "" %>" href="<%= ctx %>/dashboard">🏠 Dashboard</a>
-  <a class="nav <%= "books".equals(act) ? "on" : "" %>" href="<%= ctx %>/books">📖 Books</a>
-  <% if (staff) { %>
-  <a class="nav <%= "returns".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/returns">📤 Returns</a>
-  <a class="nav <%= "fines".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/fines">💰 Fines</a>
-  <a class="nav <%= "reservations".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/reservations">📌 Reservations</a>
-  <a class="nav <%= "reports".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/reports">📊 Reports</a>
-  <% if ("ADMIN".equals(role)) { %><a class="nav <%= "users".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/users">👥 Members</a><% } %>
+<aside class="side" id="side">
+  <div class="brand"><span class="logo">📚</span><span class="lbl">UniLibrary</span></div>
+  <div class="grp lbl">Browse</div>
+  <a class="nav <%= "dashboard".equals(act) ? "on" : "" %>" href="<%= ctx %>/dashboard" title="Dashboard"><span class="ic">🏠</span><span class="lbl">Dashboard</span></a>
+  <a class="nav <%= "catalog".equals(act) ? "on" : "" %>" href="<%= ctx %>/catalog" title="Catalogue"><span class="ic">🔎</span><span class="lbl">Catalogue</span></a>
+  <% if (!staff) { %>
+  <div class="grp lbl">My library</div>
+  <a class="nav <%= "borrow".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/borrow" title="Borrow"><span class="ic">📥</span><span class="lbl">Borrow</span></a>
+  <a class="nav <%= "my".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/my" title="My loans"><span class="ic">📚</span><span class="lbl">My loans</span></a>
+  <a class="nav <%= "history".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/history" title="History"><span class="ic">🕑</span><span class="lbl">History</span></a>
+  <a class="nav <%= "reservations".equals(act) ? "on" : "" %>" href="<%= ctx %>/reservations" title="Reservations"><span class="ic">📌</span><span class="lbl">Reservations</span></a>
+  <a class="nav <%= "fines".equals(act) ? "on" : "" %>" href="<%= ctx %>/fines" title="My fines"><span class="ic">💰</span><span class="lbl">My fines</span></a>
   <% } else { %>
-  <a class="nav <%= "borrow".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/borrow">📥 Borrow</a>
-  <a class="nav <%= "my".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/my">📚 My loans</a>
-  <a class="nav <%= "history".equals(act) ? "on" : "" %>" href="<%= ctx %>/loans/history">🕑 History</a>
-  <a class="nav <%= "reservations".equals(act) ? "on" : "" %>" href="<%= ctx %>/reservations">📌 Reservations</a>
-  <a class="nav <%= "fines".equals(act) ? "on" : "" %>" href="<%= ctx %>/fines">💰 My fines</a>
+  <div class="grp lbl">Staff</div>
+  <a class="nav <%= "returns".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/returns" title="Returns"><span class="ic">📤</span><span class="lbl">Returns</span></a>
+  <a class="nav <%= "books".equals(act) ? "on" : "" %>" href="<%= ctx %>/books" title="Manage books"><span class="ic">⚙</span><span class="lbl">Manage books</span></a>
+  <a class="nav <%= "fines".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/fines" title="Fines"><span class="ic">💰</span><span class="lbl">Fines</span></a>
+  <a class="nav <%= "reservations".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/reservations" title="Reservations"><span class="ic">📌</span><span class="lbl">Reservations</span></a>
+  <a class="nav <%= "reports".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/reports" title="Reports"><span class="ic">📊</span><span class="lbl">Reports</span></a>
+  <% if (admin) { %>
+  <a class="nav <%= "users".equals(act) ? "on" : "" %>" href="<%= ctx %>/admin/users" title="Users"><span class="ic">👥</span><span class="lbl">Users</span></a>
   <% } %>
-  <a class="nav <%= "profile".equals(act) ? "on" : "" %>" href="<%= ctx %>/profile">👤 Profile</a>
+  <% } %>
+  <a class="nav <%= "profile".equals(act) ? "on" : "" %>" href="<%= ctx %>/profile" title="Profile"><span class="ic">👤</span><span class="lbl">Profile</span></a>
   <div class="sp"></div>
-  <div class="me"><b><%= esc(me.getFullName()) %></b><br><span class="muted"><%= role %></span></div>
-  <a class="nav" href="<%= ctx %>/logout">🚪 Log out</a>
+  <button class="nav" id="collapse" type="button" title="Collapse menu"><span class="ic">⇤</span><span class="lbl">Collapse</span></button>
+  <div class="me"><span class="avatar" style="--h:230"><%= esc(initial) %></span>
+    <div><b><%= esc(me.getFullName()) %></b><br><span class="muted"><%= role %></span></div></div>
+  <a class="nav" href="<%= ctx %>/logout" title="Log out"><span class="ic">🚪</span><span class="lbl">Log out</span></a>
 </aside>
 <main class="main">
 <header class="top">
-  <button class="ibtn" id="menu">☰</button><h1><%= ttl %></h1>
-  <button class="ibtn" id="theme" title="Light / dark">🌓</button>
+  <button class="ibtn" id="menu" type="button">☰</button>
+  <h1><%= esc(ttl) %></h1>
+  <form class="gsearch" action="<%= ctx %>/catalog" method="get">
+    <span>🔎</span><input name="q" id="gq" placeholder="Search books…" autocomplete="off">
+  </form>
+  <span class="clock" id="clock"></span>
+  <button class="ibtn" id="pal" type="button" title="Command palette">⌘K</button>
+  <button class="ibtn" id="theme" type="button" title="Light / dark">🌓</button>
 </header>
 <section class="content">

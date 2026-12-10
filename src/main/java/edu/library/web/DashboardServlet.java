@@ -9,11 +9,13 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 
 @WebServlet("/dashboard")
 public class DashboardServlet extends HttpServlet {
     @Override
+    @SuppressWarnings("unchecked")
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
         try (EntityManager em = JPAUtil.createEntityManager()) {
@@ -31,6 +33,14 @@ public class DashboardServlet extends HttpServlet {
             req.setAttribute("nCopies", copies);
             req.setAttribute("nBorrowed", borrowed);
             req.setAttribute("pct", copies > 0 ? (int) (borrowed * 100 / copies) : 0);
+
+            List<Object[]> cats = em.createNativeQuery(
+                    "select category, count(*) from books group by category "
+                            + "order by count(*) desc limit 6").getResultList();
+            List<Object[]> fresh = em.createNativeQuery(
+                    "select title, author from books order by id desc limit 5").getResultList();
+            req.setAttribute("catRows", cats);
+            req.setAttribute("fresh", fresh);
         }
         int h = LocalTime.now().getHour();
         req.setAttribute("greeting", h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
