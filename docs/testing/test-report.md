@@ -1,6 +1,8 @@
 # Test Report – University Library Management System
 
 Covers all functional (FR) and non-functional (NFR) requirements of the Requirements Document.
+The plan (levels, environment, criteria, and which test covers which requirement) is in
+[`test-plan.md`](test-plan.md).
 
 | | |
 |---|---|
@@ -14,14 +16,14 @@ rows are results of earlier runs, kept for reference.
 
 | Suite | Commit tested | Date | Result | Status |
 |---|---|---|---|---|
-| JUnit `BorrowPolicyRaceTest` (14) + `BookEditRaceTest` (6), `mvn test` with the test DB, lock tables readable | `f710304` | 10/12/2026 | **20 / 20 passed**, 0 skipped | run at this commit |
+| JUnit: unit tests without database (`BusinessRulesTest` 9, `SecurityUtilTest` 5) + database tests (`BorrowPolicyRaceTest` 14, `BookEditRaceTest` 6), `mvn test` with the test DB, lock tables readable | `72438c2` | 10/12/2026 | **34 / 34 passed**, 0 skipped (without the DB variables: the 14 unit tests pass, the 20 DB tests are skipped) | run at this commit |
 | JUnit, repeated runs (stability) | `1f081ef` | 10/12/2026 | 6 runs, all 14 / 14 | earlier run; the borrow code has not changed since |
-| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `f710304` | 10/12/2026 | **112 / 112 passed**; nothing in the Tomcat log during the redeploy and the run (no exception, no thread-leak warning) | run at this commit |
+| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `72438c2` | 10/12/2026 | **114 / 114 passed**; nothing in the Tomcat log during the redeploy and the run (no exception, no thread-leak warning) | run at this commit |
 | NFR-01 with 10 000 books (see section 4) | `5236b93` code, measured just before the commit (only CSS changed after) | 10/12/2026 | every page and search under 0.2 s on the server | run |
 | Browser check: admin Edit form, Profile details, book list pages, mobile width; catalogue window per book (member: Borrow, or Reserve with no free copy; staff: Manage), reserve through the form, borrow through the form, staff pages, mobile width | `f710304` / `5236b93` / `975d7ac` / `6fa2f6f` / `58da69b` | 10/12/2026 | no problem found (also: Log out button) | manual |
-| Concurrency `tests/concurrency-test.sh`, 5 rounds, after the e2e run (section 3) | `f710304` | 10/12/2026 | **36 / 36 passed** (with the row locks removed: 12 / 36 fail) | run at this commit |
+| Concurrency `tests/concurrency-test.sh`, 5 rounds, after the e2e run (section 3) | `72438c2` | 10/12/2026 | **36 / 36 passed** (mutation at `f710304`, row locks removed: 12 / 36 fail; the borrow code has not changed since) | run at this commit |
 
-`58da69b` merged `main` (Badr's login and user pages, Othman's book permissions); `6fa2f6f`, `975d7ac`, `5236b93` and `f710304` fixed and added what section 5 lists. Commits after `f710304` change only this report.
+`58da69b` merged `main` (Badr's login and user pages, Othman's book permissions); `6fa2f6f`, `975d7ac`, `5236b93`, `f710304` and `72438c2` fixed and added what section 5 lists. Commits after `72438c2` change only this report.
 
 ## 1. How the tests are run
 
@@ -39,7 +41,7 @@ librarian, teacher and students, then tests every module in the order of a norma
 
 ## 2. End-to-end test cases
 
-Generated from the run of `f710304` (112 cases).
+Generated from the run of `72438c2` (114 cases).
 
 ### Module 1: setup, accounts, roles
 
@@ -108,85 +110,87 @@ Generated from the run of `f710304` (112 cases).
 | # | Test case | Result |
 |---|---|---|
 | 48 | overdue shown to the member | PASS |
-| 49 | BR-05 overdue book blocks borrowing | PASS |
-| 50 | FR-26 report lists the overdue loan | PASS |
-| 51 | FR-21 late return creates a 50 RMB fine | PASS |
-| 52 | FR-21 fine stored once | PASS |
-| 53 | FR-22 member sees unpaid fine | PASS |
-| 54 | FR-22 dashboard warns about fines | PASS |
-| 55 | BR-04 unpaid fine blocks borrowing | PASS |
-| 56 | RN-04 unpaid fine blocks renewal | PASS |
-| 57 | FR-22 librarian sees unpaid fines | PASS |
-| 58 | FR-22 student cannot mark paid (403) | PASS |
-| 59 | FR-22 librarian marks paid | PASS |
-| 60 | FR-22 cannot pay twice | PASS |
-| 61 | BR-04 member can borrow again | PASS |
+| 49 | dashboard reminder for a late loan | PASS |
+| 50 | BR-05 overdue book blocks borrowing | PASS |
+| 51 | FR-26 report lists the overdue loan | PASS |
+| 52 | FR-21 late return creates a 50 RMB fine | PASS |
+| 53 | FR-21 fine stored once | PASS |
+| 54 | FR-22 member sees unpaid fine | PASS |
+| 55 | FR-22 dashboard warns about fines | PASS |
+| 56 | BR-04 unpaid fine blocks borrowing | PASS |
+| 57 | RN-04 unpaid fine blocks renewal | PASS |
+| 58 | FR-22 librarian sees unpaid fines | PASS |
+| 59 | FR-22 student cannot mark paid (403) | PASS |
+| 60 | FR-22 librarian marks paid | PASS |
+| 61 | FR-22 cannot pay twice | PASS |
+| 62 | BR-04 member can borrow again | PASS |
 
 ### Module 4: reservations
 
 | # | Test case | Result |
 |---|---|---|
-| 62 | FR-23 reserve refused while a copy is free | PASS |
-| 63 | borrow last copy of the test book | PASS |
-| 64 | FR-23 student2 reserves | PASS |
-| 65 | FR-23 reserve twice refused | PASS |
-| 66 | FR-23 student1 reserves (2nd in queue) | PASS |
-| 67 | queue position shown | PASS |
-| 68 | RN-04 renewal refused while others wait | PASS |
-| 69 | return of the reserved book | PASS |
-| 70 | FR-24 first in queue is READY | PASS |
-| 71 | FR-24 notification on dashboard | PASS |
-| 72 | BR-09 kept copy refused to others | PASS |
-| 73 | librarian sees open reservations | PASS |
-| 74 | cancel READY reservation | PASS |
-| 75 | next member becomes READY | PASS |
-| 76 | READY member borrows the kept copy | PASS |
-| 77 | reservation FULFILLED | PASS |
-| 78 | RS-03 old READY reservation expires | PASS |
+| 63 | FR-23 reserve refused while a copy is free | PASS |
+| 64 | borrow last copy of the test book | PASS |
+| 65 | dashboard reminder: loan due tomorrow | PASS |
+| 66 | FR-23 student2 reserves | PASS |
+| 67 | FR-23 reserve twice refused | PASS |
+| 68 | FR-23 student1 reserves (2nd in queue) | PASS |
+| 69 | queue position shown | PASS |
+| 70 | RN-04 renewal refused while others wait | PASS |
+| 71 | return of the reserved book | PASS |
+| 72 | FR-24 first in queue is READY | PASS |
+| 73 | FR-24 notification on dashboard | PASS |
+| 74 | BR-09 kept copy refused to others | PASS |
+| 75 | librarian sees open reservations | PASS |
+| 76 | cancel READY reservation | PASS |
+| 77 | next member becomes READY | PASS |
+| 78 | READY member borrows the kept copy | PASS |
+| 79 | reservation FULFILLED | PASS |
+| 80 | RS-03 old READY reservation expires | PASS |
 
 ### Module 5: reports
 
 | # | Test case | Result |
 |---|---|---|
-| 79 | FR-25 most borrowed books | PASS |
-| 80 | FR-25 most active members | PASS |
-| 81 | FR-27 monthly statistics | PASS |
-| 82 | reports show paid fines | PASS |
+| 81 | FR-25 most borrowed books | PASS |
+| 82 | FR-25 most active members | PASS |
+| 83 | FR-27 monthly statistics | PASS |
+| 84 | reports show paid fines | PASS |
 
 ### Security and accounts
 
 | # | Test case | Result |
 |---|---|---|
-| 83 | member edits own details in Profile | PASS |
-| 84 | Profile details stored | PASS |
-| 85 | member stats API hides the member count | PASS |
-| 86 | staff stats API has the member count | PASS |
-| 87 | too long book title refused with a message (no 500) | PASS |
-| 88 | % in book search is text, not a wildcard | PASS |
-| 89 | lockout after 5 wrong passwords | PASS |
-| 90 | CSRF: borrow without token refused (403) | PASS |
-| 91 | CSRF: borrow with a wrong token refused (403) | PASS |
-| 92 | CSRF: book delete without token refused (403) | PASS |
-| 93 | CSRF: every POST form on the staff book list has the token | PASS |
-| 94 | member can open book details (no 403) | PASS |
-| 95 | details page offers Borrow or Reserve to members | PASS |
-| 96 | UTF-8 form data kept (Arabic book title) | PASS |
-| 97 | login without a session cookie works (no 500) | PASS |
-| 98 | no /db-test page (404) | PASS |
-| 99 | pages are UTF-8 (title not garbled) | PASS |
-| 100 | staff menu has no member-only links | PASS |
-| 101 | member menu has My fines | PASS |
-| 102 | FR-06 admin disables student2 | PASS |
-| 103 | BR-06 disabled account is logged out at once (open session) | PASS |
-| 104 | BR-06 disabled account cannot log in | PASS |
-| 105 | admin cannot disable himself | PASS |
-| 106 | role change applies at once: librarian set to STUDENT loses /admin (403) | PASS |
-| 107 | role given back: librarian opens /admin again | PASS |
-| 108 | XSS: names are escaped | PASS |
-| 109 | GET /logout only asks, it does not log out | PASS |
-| 110 | logout without token refused (403) | PASS |
-| 111 | after logout -> /login | PASS |
-| 112 | NFR-09 copies never negative | PASS |
+| 85 | member edits own details in Profile | PASS |
+| 86 | Profile details stored | PASS |
+| 87 | member stats API hides the member count | PASS |
+| 88 | staff stats API has the member count | PASS |
+| 89 | too long book title refused with a message (no 500) | PASS |
+| 90 | % in book search is text, not a wildcard | PASS |
+| 91 | lockout after 5 wrong passwords | PASS |
+| 92 | CSRF: borrow without token refused (403) | PASS |
+| 93 | CSRF: borrow with a wrong token refused (403) | PASS |
+| 94 | CSRF: book delete without token refused (403) | PASS |
+| 95 | CSRF: every POST form on the staff book list has the token | PASS |
+| 96 | member can open book details (no 403) | PASS |
+| 97 | details page offers Borrow or Reserve to members | PASS |
+| 98 | UTF-8 form data kept (Arabic book title) | PASS |
+| 99 | login without a session cookie works (no 500) | PASS |
+| 100 | no /db-test page (404) | PASS |
+| 101 | pages are UTF-8 (title not garbled) | PASS |
+| 102 | staff menu has no member-only links | PASS |
+| 103 | member menu has My fines | PASS |
+| 104 | FR-06 admin disables student2 | PASS |
+| 105 | BR-06 disabled account is logged out at once (open session) | PASS |
+| 106 | BR-06 disabled account cannot log in | PASS |
+| 107 | admin cannot disable himself | PASS |
+| 108 | role change applies at once: librarian set to STUDENT loses /admin (403) | PASS |
+| 109 | role given back: librarian opens /admin again | PASS |
+| 110 | XSS: names are escaped | PASS |
+| 111 | GET /logout only asks, it does not log out | PASS |
+| 112 | logout without token refused (403) | PASS |
+| 113 | after logout -> /login | PASS |
+| 114 | NFR-09 copies never negative | PASS |
 
 ## 3. Concurrency test (NFR-06, NFR-09)
 
@@ -194,7 +198,7 @@ Generated from the run of `f710304` (112 cases).
 database. Run after the e2e test on the same database:
 `TEST_PASSWORD=<same> MYSQL="mysql -u root" bash tests/concurrency-test.sh 5` (5 rounds).
 
-| Case | Expected | Result at `f710304` (5 rounds) | Row locks removed (mutation, not committed) |
+| Case | Expected | Result at `72438c2` (5 rounds) | Row locks removed (mutation, not committed) |
 |---|---|---|---|
 | Six requests of one student for the same book at the same moment | 1 loan, 2 of 3 copies left | PASS ×5 | 1 loan expected, 2 or 3 created in 4 rounds |
 | Two members take the last copy at the same moment | 1 loan, 0 copies left | PASS ×5 | 2 loans for 1 copy in 2 rounds |
@@ -202,7 +206,7 @@ database. Run after the e2e test on the same database:
 | Two requests of a student with 2 loans (limit 3) at the same moment | 3 open loans, not 4 | PASS ×5 | 4 open loans in all 5 rounds |
 | Copies never negative or above the total (end of run) | 0 rows | PASS | – |
 
-All 36 checks pass with the row locks; without them 12 of 36 fail. (An earlier version of these
+All 36 checks pass with the row locks; without them (mutation at `f710304`) 12 of 36 fail. (An earlier version of these
 cases was run at `c93bd92` from a script that was not committed; this script replaces it.)
 
 ### Regression tests: checks repeated inside the borrow and renew transactions
@@ -362,5 +366,7 @@ and the fine tests check the final rule.
 | FR-06: the admin could not edit a member's name or email | "Edit" per user; members edit their own details in Profile (`5236b93`) |
 | `/books` sent every book (11.7 MB with 10 000 books) | 50 books per page, filters kept (`5236b93`) |
 | `GET /logout` logged the member out, so any website could do it with a link or an image | logout is a POST with the CSRF token; GET only asks (`f710304`) |
+| Book list: the member button "View / Borrow" wrapped onto two lines and was cut off (found by a user) | buttons in tables stay on one line; "Borrow" or "Reserve" (`72438c2`) |
+| No reminder before the due date (survey: 30% forget it) | dashboard reminders: due today / tomorrow / in 2 days, and late loans (`72438c2`) |
 | Number of copies that is not a whole number was saved as 0 | refused with a message; at most 1000 copies per title (`5236b93`) |
 | Each redeploy left the JPA pool and the MySQL driver thread running (memory leak) | closed when the application stops (`975d7ac`) |
