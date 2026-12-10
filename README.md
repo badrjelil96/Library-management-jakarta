@@ -48,7 +48,8 @@ src/main/java/edu/library/
   filter/        AuthFilter (login and role check for every page)
   util/          JPAUtil, PasswordUtil, CurrentUser, Tx
 src/main/webapp/ JSP pages (WEB-INF/views), CSS, JS
-tests/           e2e-test.sh (end-to-end test of every requirement)
+tests/           e2e-test.sh (end-to-end test of every requirement), concurrency-test.sh (simultaneous requests)
+src/test/        JUnit: borrow/renew and book edit/delete under concurrent transactions (mvn test, needs DB_USER/DB_PASSWORD)
 ```
 
 ## Documents

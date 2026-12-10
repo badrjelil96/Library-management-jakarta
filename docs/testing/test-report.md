@@ -14,14 +14,14 @@ rows are results of earlier runs, kept for reference.
 
 | Suite | Commit tested | Date | Result | Status |
 |---|---|---|---|---|
-| JUnit `BorrowPolicyRaceTest` (14) + `BookEditRaceTest` (6), `mvn test` with the test DB, lock tables readable | `5236b93` | 10/12/2026 | **20 / 20 passed**, 0 skipped | run at this commit |
+| JUnit `BorrowPolicyRaceTest` (14) + `BookEditRaceTest` (6), `mvn test` with the test DB, lock tables readable | `f710304` | 10/12/2026 | **20 / 20 passed**, 0 skipped | run at this commit |
 | JUnit, repeated runs (stability) | `1f081ef` | 10/12/2026 | 6 runs, all 14 / 14 | earlier run; the borrow code has not changed since |
-| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `5236b93` | 10/12/2026 | **110 / 110 passed**; nothing in the Tomcat log during the redeploy and the run (no exception, no thread-leak warning) | run at this commit |
+| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `f710304` | 10/12/2026 | **112 / 112 passed**; nothing in the Tomcat log during the redeploy and the run (no exception, no thread-leak warning) | run at this commit |
 | NFR-01 with 10 000 books (see section 4) | `5236b93` code, measured just before the commit (only CSS changed after) | 10/12/2026 | every page and search under 0.2 s on the server | run |
-| Browser check: admin Edit form, Profile details, book list pages, mobile width; catalogue window per book (member: Borrow, or Reserve with no free copy; staff: Manage), reserve through the form, borrow through the form, staff pages, mobile width | `5236b93` / `975d7ac` / `6fa2f6f` / `58da69b` | 10/12/2026 | no problem found | manual |
-| Concurrency script (section 3) | `c93bd92` | 08/12/2026 | 25 / 25 passed | earlier run; **not re-run** since, and the script is not in the repository |
+| Browser check: admin Edit form, Profile details, book list pages, mobile width; catalogue window per book (member: Borrow, or Reserve with no free copy; staff: Manage), reserve through the form, borrow through the form, staff pages, mobile width | `f710304` / `5236b93` / `975d7ac` / `6fa2f6f` / `58da69b` | 10/12/2026 | no problem found (also: Log out button) | manual |
+| Concurrency `tests/concurrency-test.sh`, 5 rounds, after the e2e run (section 3) | `f710304` | 10/12/2026 | **36 / 36 passed** (with the row locks removed: 12 / 36 fail) | run at this commit |
 
-`58da69b` merged `main` (Badr's login and user pages, Othman's book permissions); `6fa2f6f`, `975d7ac` and `5236b93` fixed and added what section 5 lists. Commits after `5236b93` change only this report.
+`58da69b` merged `main` (Badr's login and user pages, Othman's book permissions); `6fa2f6f`, `975d7ac`, `5236b93` and `f710304` fixed and added what section 5 lists. Commits after `f710304` change only this report.
 
 ## 1. How the tests are run
 
@@ -39,7 +39,7 @@ librarian, teacher and students, then tests every module in the order of a norma
 
 ## 2. End-to-end test cases
 
-Generated from the run of `5236b93` (110 cases).
+Generated from the run of `f710304` (112 cases).
 
 ### Module 1: setup, accounts, roles
 
@@ -183,21 +183,27 @@ Generated from the run of `5236b93` (110 cases).
 | 106 | role change applies at once: librarian set to STUDENT loses /admin (403) | PASS |
 | 107 | role given back: librarian opens /admin again | PASS |
 | 108 | XSS: names are escaped | PASS |
-| 109 | after logout -> /login | PASS |
-| 110 | NFR-09 copies never negative | PASS |
+| 109 | GET /logout only asks, it does not log out | PASS |
+| 110 | logout without token refused (403) | PASS |
+| 111 | after logout -> /login | PASS |
+| 112 | NFR-09 copies never negative | PASS |
 
 ## 3. Concurrency test (NFR-06, NFR-09)
 
-Five rounds of simultaneous requests, each followed by a check of the database:
+`tests/concurrency-test.sh` sends requests at the same moment through HTTP, then checks the
+database. Run after the e2e test on the same database:
+`TEST_PASSWORD=<same> MYSQL="mysql -u root" bash tests/concurrency-test.sh 5` (5 rounds).
 
-| Case | Expected | Result |
-|---|---|---|
-| Six requests of one student for the same book at the same moment | only 1 loan | PASS ×5 |
-| Two members take the last copy at the same moment | 1 loan, 0 copies left | PASS ×5 |
-| Two librarians record two returns of the same book at the same moment | both copies back | PASS ×5 |
-| Two requests of a student with 2 loans (limit 3) at the same moment | 3 open loans, not 4 | PASS ×5 |
+| Case | Expected | Result at `f710304` (5 rounds) | Row locks removed (mutation, not committed) |
+|---|---|---|---|
+| Six requests of one student for the same book at the same moment | 1 loan, 2 of 3 copies left | PASS ×5 | 1 loan expected, 2 or 3 created in 4 rounds |
+| Two members take the last copy at the same moment | 1 loan, 0 copies left | PASS ×5 | 2 loans for 1 copy in 2 rounds |
+| Two staff record returns of two copies of the same book at the same moment | both copies back | PASS ×5 | 1 copy lost in 1 round |
+| Two requests of a student with 2 loans (limit 3) at the same moment | 3 open loans, not 4 | PASS ×5 | 4 open loans in all 5 rounds |
+| Copies never negative or above the total (end of run) | 0 rows | PASS | – |
 
-Without the row locks in `BorrowService`, 7 of these 25 checks failed (copies lost or limit passed).
+All 36 checks pass with the row locks; without them 12 of 36 fail. (An earlier version of these
+cases was run at `c93bd92` from a script that was not committed; this script replaces it.)
 
 ### Regression tests: checks repeated inside the borrow and renew transactions
 
@@ -355,5 +361,6 @@ and the fine tests check the final rule.
 | A disabled member, or a librarian set back to STUDENT, kept the old access in an open session until logout | the account is read again on every request: disabled → logged out, role change → applies at once (`5236b93`) |
 | FR-06: the admin could not edit a member's name or email | "Edit" per user; members edit their own details in Profile (`5236b93`) |
 | `/books` sent every book (11.7 MB with 10 000 books) | 50 books per page, filters kept (`5236b93`) |
+| `GET /logout` logged the member out, so any website could do it with a link or an image | logout is a POST with the CSRF token; GET only asks (`f710304`) |
 | Number of copies that is not a whole number was saved as 0 | refused with a message; at most 1000 copies per title (`5236b93`) |
 | Each redeploy left the JPA pool and the MySQL driver thread running (memory leak) | closed when the application stops (`975d7ac`) |
