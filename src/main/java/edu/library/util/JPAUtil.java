@@ -39,16 +39,6 @@ public final class JPAUtil {
         return EMF.createEntityManager();
     }
 
-    /** Same as {@link #createEntityManager()}, short name used by the login module. */
-    public static EntityManager em() {
-        return createEntityManager();
-    }
-
-    /** Same as {@link #createEntityManager()}, kept as an alias for convenience. */
-    public static EntityManager getEntityManager() {
-        return createEntityManager();
-    }
-
     /** Closes the factory. Call this when the application shuts down. */
     public static void close() {
         if (EMF.isOpen()) {

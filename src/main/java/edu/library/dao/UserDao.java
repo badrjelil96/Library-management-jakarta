@@ -16,6 +16,20 @@ public class UserDao {
         }
     }
 
+    /** The user as stored now, or null. Used on every request to see role and status changes at once. */
+    public User findById(Integer id) {
+        if (id == null) return null;
+        try (EntityManager em = JPAUtil.createEntityManager()) {
+            return em.find(User.class, id);
+        }
+    }
+
+    /** Name and email of a member (email may be empty: stored as NULL). */
+    public void updateDetails(int id, String fullName, String email) {
+        String e = email == null || email.isBlank() ? null : email.trim();
+        exec("update users set full_name = ?1, email = ?2 where id = ?3", fullName.trim(), e, id);
+    }
+
     public void updatePasswordHash(Integer id, String hash) {
         try (EntityManager em = JPAUtil.createEntityManager()) {
             em.getTransaction().begin();

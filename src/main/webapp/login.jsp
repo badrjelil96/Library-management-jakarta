@@ -21,6 +21,7 @@
     <h1 style="text-align:center;margin:0 0 6px">UniLibrary</h1>
     <p id="tw" data-type="Sign in to your account|Thousands of stories await|Borrow. Read. Return."></p>
     <% if (request.getParameter("registered") != null) { %><div class="alert ok">Account created. You can log in now.</div><% } %>
+    <% if (request.getAttribute("info") != null) { %><div class="alert ok"><%= esc((String) request.getAttribute("info")) %></div><% } %>
     <% if (err != null) { %><div class="alert err"><%= esc(err) %></div><% } %>
     <form method="post" action="<%= ctx %>/login">
       <div class="field"><label>Username</label><input name="username" autofocus required></div>

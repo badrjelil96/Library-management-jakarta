@@ -1,11 +1,9 @@
-# Detailed Design – Module Specifications (DRAFT v0.2)
+# Detailed Design – Module Specifications (v1.0)
 
 > Owner: Member 3 – Aymane Aoulass (Detailed Designer)
-> Status: **Draft v0.2** – checked against the Requirements Document v1.0 (Member 2), the team plan and the proposed
-> business rules in [01-business-rules.md](01-business-rules.md).
-> Table and column names follow the team plan (`users`, `books`,
-> `borrow_records`, `fines`, `reservations`) and will be aligned with
-> `database/library_db.sql` once Member 1 pushes it.
+> Status: **v1.0** – checked against the Requirements Document v1.0 (Member 2), the business
+> rules in [01-business-rules.md](01-business-rules.md) and the code of the integrated website.
+> Table and column names are those of `database/library_db.sql`.
 
 For every operation this document gives: **who** can run it, the **inputs**,
 the **checks** (business rules), the **result** (what changes in the database
@@ -85,10 +83,10 @@ Common conventions:
 ### M3.2 Return a book (Librarian)
 | | |
 |---|---|
-| Who | LIBRARIAN |
+| Who | LIBRARIAN, ADMIN |
 | Inputs | `loanId` (chosen from the member's active loans) |
 | Checks | Loan exists and `status` is ACTIVE or OVERDUE |
-| Result | **In one transaction:** `return_date = today` · `status = RETURNED` (on time) or `RETURNED_LATE` · `books.available_copies + 1` · if late → call **M4.1 Create fine** · if the book has a waiting reservation → call **M4.4 Notify** |
+| Result | **In one transaction** (locks: member, loan, book): `return_date = today` · `status = RETURNED` (on time) or `RETURNED_LATE` · `books.available_copies + 1` · if late → **M4.1 Create fine** · if the book has a waiting reservation → **M4.4** sets it READY and keeps the copy. Everything is committed together or not at all |
 | Errors | "Loan already returned" |
 
 ### M3.3 Renew a loan
@@ -120,43 +118,68 @@ Common conventions:
 ### M4.1 Create fine (called by M3.2)
 | | |
 |---|---|
-| Inputs | `loanId`, `daysLate = return_date − due_date` |
-| Result | Insert `fines` (`user_id`, `borrow_record_id`, `amount = min(daysLate × 1 MAD, 50 MAD)`, `paid = false`, `created_at`) (FN-01, FN-02) |
+| Inputs | the returned loan, `daysLate = return_date − due_date` (> 0) |
+| Result | Insert `fines` (`user_id`, `borrow_record_id`, `days_late`, `amount = daysLate × 10 RMB`, `paid = false`, `created_at`) in the **same transaction** as the return (FN-01, FN-02, FR-21). One fine per loan (`borrow_record_id` UNIQUE) |
+| Code | `FineService.createForLateLoan`, called through `LoanPolicyHooks.onLateReturn` |
 
 ### M4.2 View fines
 | | |
 |---|---|
-| Who | Member (own fines) · Librarian (all, filter unpaid) |
-| Result | List: book, days late, amount, paid / unpaid, total unpaid |
+| Who | Member: own fines (`/fines`) · Staff: all fines (`/admin/fines`), unpaid only by default, search by member |
+| Result | List: member, book, days late, amount, paid / unpaid, dates; member page shows the unpaid total and the rule (10 RMB per late day). The dashboard warns a member with unpaid fines |
 
-### M4.3 Mark fine as paid (Librarian)
+### M4.3 Mark fine as paid (Librarian or Admin)
 | | |
 |---|---|
 | Inputs | `fineId` |
-| Checks | Fine exists and is unpaid (FN-03) |
-| Result | `paid = true`, `paid_at = today`. The member can borrow again if no other fine is unpaid |
+| Checks | Fine exists and is unpaid (checked on the locked row) (FN-03) |
+| Result | `paid = true`, `paid_at = today`. The member can borrow and renew again when no other fine is unpaid (BR-04, RN-04) |
+| Errors | "Fine not found." · "This fine is already paid." |
 
-### M4.4 Reserve a book and notify
+### M4.4 Reserve a book, queue and notification
 | | |
 |---|---|
 | Who | STUDENT, TEACHER |
-| Inputs | `bookId` |
-| Checks | `available_copies = 0` (RS-01) · member has no active reservation for this book · member does not already borrow it |
-| Result | Insert `reservations` (`status = WAITING`, `created_at`). When a copy is returned (M3.2), the oldest WAITING reservation → `status = NOTIFIED`, `expires_at = today + 3 days`, and a notice is shown on the member's dashboard. After `expires_at` without borrowing → `EXPIRED`, next member is notified (RS-02, RS-03) |
-| Errors | "Copies are available – you can borrow it now" · "You already reserved this book" |
+| Inputs | `bookId` (Reserve button on the book's page or in the catalogue) |
+| Checks | `available_copies = 0` (RS-01) · no open reservation of this member for this book · member does not already borrow it |
+| Result | Insert `reservations` (`status = WAITING`, `created_at`). Members are served in order of creation (RS-02); "My reservations" shows the position in the queue |
+| When a copy is returned (M3.2) | in the same transaction, the oldest WAITING reservation → `READY`, `notified_at = today`, `expires_at = today + 3 days`; the copy is **kept** for that member: others cannot borrow it (BR-09) and the loan cannot be renewed (RN-04) |
+| Notification (FR-24) | the member's dashboard shows "*title* is back and kept for you until *date* – Borrow it now" |
+| Borrowing the kept copy | reservation → `FULFILLED` in the borrow transaction |
+| After `expires_at` | `READY` → `EXPIRED`, the copy goes to the next member in the queue (RS-03) |
+| Errors | "A copy is available – you can borrow it now." · "You already reserved this book." |
+
+### M4.5 Cancel a reservation
+| | |
+|---|---|
+| Who | the member who made it |
+| Result | `status = CANCELLED`. If it was `READY`, the kept copy goes to the next member in the queue, or back to the shelf |
+
+### M4.6 Open reservations (Librarian or Admin)
+| | |
+|---|---|
+| Result | `/admin/reservations`: every WAITING or READY reservation with member, book, dates and status |
+
+### M4.7 Due-date reminders
+| | |
+|---|---|
+| Who | STUDENT, TEACHER (dashboard) |
+| Result | For each open loan due today or within 2 days: "*title* is due today / tomorrow / in 2 days". For each late loan: "*title* is N day(s) late: return it today (10 RMB per late day)". (Survey Q4: 30% of respondents forget the return date.) |
 
 ---
 
 ## Module 5 – Reports & Statistics (Member 5 – Zakaria, `feature/reports`)
 
-| Report | Inputs | Output |
-|---|---|---|
-| R1 Most borrowed books | Period (from, to) | Top 10: title, number of loans |
-| R2 Most active members | Period | Top 10: member, role, number of loans |
-| R3 Overdue loans | – | Member, book, due date, days late, contact email |
-| R4 Monthly statistics | Year | Per month: loans, returns, late returns, fines amount |
+| Report | Output |
+|---|---|
+| R1 Most borrowed books (FR-25) | Top 5: title, author, number of loans |
+| R2 Most active members (FR-25) | Top 5: member, role, number of loans |
+| R3 Overdue loans (FR-26) | Member, book, due date, days late |
+| R4 Monthly statistics (FR-27) | Last 12 months: loans and returns per month, as a bar chart |
+| Totals | open loans, overdue loans, unpaid and paid fines (RMB), open reservations, active members |
 
-Who: LIBRARIAN only. Reports only read data; they never change the database.
+Who: LIBRARIAN and ADMIN (`/admin/reports`). Reports only read data; they never change the
+database. The page can be printed (menus are hidden when printing).
 
 ---
 
@@ -175,9 +198,10 @@ flowchart LR
 
 - **M3 needs** from M1: the logged-in `User` and its role; from M2: `Book` with
   `available_copies`.
-- **M3 calls** M4: `FineService.createForLateReturn(loan)` and
-  `ReservationService.notifyNext(book)`. Until M4 is ready, these are empty
-  methods so M3 can be coded and tested on its own.
+- **M3 talks to** M4 only through the interface `LoanPolicyHooks`: unpaid fines? copy kept
+  for another member? late return → `FineService.createForLateLoan`; copy returned →
+  `ReservationService.onBookReturned`. `LibraryPolicyHooks` implements it. The checks also run
+  inside the borrow transaction, with the `EntityManager` of that transaction.
 
 ---
 
@@ -197,7 +221,6 @@ The Requirements Document assigns **FR-15 to FR-20** to the detailed design
 | NFR-06 A loan is never recorded without updating the stock | – | M3.1, M3.2 (one transaction) | `BorrowService.inTransaction` |
 | NFR-09 Available copies never negative or above total | – | BR-01, RT-02 (row lock) | `BorrowService`, `chk_available` |
 
-The Requirements Document (section 6) **suggests** 3 books for students, 5 for
-teachers and 14-day loans, which match this design, but says the team must still
-confirm them. The teacher loan period (30 days), the number of renewals (1) and
-the fine amount (1 MAD/day, max 50 MAD) are proposals of this design.
+All values are confirmed by the Requirements Document (section 6 and FR-21):
+3 books for students and 5 for teachers, 14-day and 30-day loans, one renewal
+per loan, and a fine of 10 RMB per overdue day.

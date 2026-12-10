@@ -97,7 +97,12 @@ public class LoanServlet extends HttpServlet {
 
     private void showBorrowPage(HttpServletRequest req, HttpServletResponse resp, User user,
                                 Long bookId, List<String> errors) throws ServletException, IOException {
-        Book book = bookId == null ? null : bookService.getBook(bookId);
+        if (bookId == null) {
+            req.getSession().setAttribute("flash", "Choose a book in the catalog, then click Borrow.");
+            resp.sendRedirect(req.getContextPath() + "/books");
+            return;
+        }
+        Book book = bookService.getBook(bookId);
         if (book == null) {
             req.getSession().setAttribute("flash", "Book not found.");
             resp.sendRedirect(req.getContextPath() + "/books");

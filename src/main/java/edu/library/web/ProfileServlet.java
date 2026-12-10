@@ -1,5 +1,7 @@
 package edu.library.web;
 
+import edu.library.util.UserRules;
+
 import edu.library.dao.UserDao;
 import edu.library.model.User;
 import edu.library.util.CurrentUser;
@@ -23,7 +25,19 @@ public class ProfileServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
         HttpSession s = req.getSession();
-        User me = (User) s.getAttribute(CurrentUser.SESSION_KEY);
+        User me = (User) s.getAttribute(CurrentUser.SESSION_KEY);   // fresh: AuthFilter re-reads it
+        if ("details".equals(req.getParameter("action"))) {
+            String n = req.getParameter("fullName"), e = req.getParameter("email");
+            String err = UserRules.checkDetails(n, e);
+            if (err != null) req.setAttribute("derr", err);
+            else {
+                dao.updateDetails(me.getId(), n, e);
+                s.setAttribute(CurrentUser.SESSION_KEY, dao.findById(me.getId()));
+                req.setAttribute("dok", "Your details were saved.");
+            }
+            doGet(req, resp);
+            return;
+        }
         String old = req.getParameter("old"), np = req.getParameter("np"), cf = req.getParameter("cf");
         String err = null;
         if (old == null || np == null || cf == null) err = "All fields are required.";

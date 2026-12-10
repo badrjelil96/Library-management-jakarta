@@ -1,16 +1,16 @@
 package edu.library.web;
 
+import edu.library.util.UserRules;
+
 import edu.library.dao.UserDao;
 import edu.library.util.PasswordUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import java.util.regex.Pattern;
 
 @WebServlet("/register")
 public class RegisterServlet extends HttpServlet {
-    private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9_.-]{3,30}$");
     private final UserDao dao = new UserDao();
 
     @Override
@@ -31,9 +31,8 @@ public class RegisterServlet extends HttpServlet {
                 e = t(req.getParameter("email")), p = req.getParameter("password"),
                 c = req.getParameter("confirm");
         String err = null;
-        if (!USERNAME.matcher(u).matches()) err = "Username: 3–30 letters, digits, dot, dash or underscore.";
-        else if (n.length() < 2 || n.length() > 100) err = "Full name must be 2–100 characters.";
-        else if (!e.isEmpty() && (e.length() > 100 || !e.contains("@"))) err = "Email is not valid.";
+        if (!UserRules.USERNAME.matcher(u).matches()) err = "Username: 3–30 letters, digits, dot, dash or underscore.";
+        else if (UserRules.checkDetails(n, e) != null) err = UserRules.checkDetails(n, e);
         else if (p == null || p.length() < 8) err = "Password must be at least 8 characters.";
         else if (!p.equals(c)) err = "Passwords do not match.";
         else if (dao.usernameExists(u)) err = "That username is already taken.";
@@ -44,7 +43,7 @@ public class RegisterServlet extends HttpServlet {
                 resp.sendRedirect(req.getContextPath() + "/login?registered=1");
                 return;
             } catch (RuntimeException ex) {
-                err = "Username or email is already used.";
+                err = "That username is already taken.";
             }
         }
         req.setAttribute("error", err);

@@ -21,7 +21,7 @@
     function img(b) {
         return /^\d{10,13}$/.test(b.isbn)
             ? '<img loading="lazy" alt="" src="https://covers.openlibrary.org/b/isbn/' + b.isbn +
-            '-M.jpg?default=false" onload="if(this.naturalWidth<20)this.remove()" onerror="this.remove()">' : '';
+            '-M.jpg?default=false" onload="if(this.naturalWidth<20)this.remove();else this.classList.add(\'ok\')" onerror="this.remove()">' : '';
     }
     function stock(b) {
         if (b.avail < 1) return ['no', 'Unavailable'];
@@ -121,7 +121,12 @@
         $('#mi').textContent = b.isbn; $('#mn').textContent = b.avail + ' of ' + b.total + ' available';
         $('#mb').style.width = (b.total > 0 ? b.avail * 100 / b.total : 0) + '%';
         $('#ms').textContent = b.avail > 0 ? (st[0] === 'low' ? 'Hurry: almost gone.' : 'Available now: you can borrow this book.') : 'All copies are borrowed at the moment.';
-        $('#mborrow').style.display = b.avail > 0 ? '' : 'none';
+        // The button goes to this book: staff manage it; members borrow it, or reserve it when no copy is free
+        // (the reserve form is on the book's page).
+        var act = $('#mborrow');
+        if (window.STAFF) { act.textContent = '⚙ Manage this book'; act.href = CTX + '/books?action=view&id=' + b.id; }
+        else if (b.avail > 0) { act.textContent = '📥 Borrow'; act.href = CTX + '/loans/borrow?bookId=' + b.id; }
+        else { act.textContent = '📌 Reserve'; act.href = CTX + '/books?action=view&id=' + b.id; }
         $('#mfav').textContent = isFav(b.id) ? '♥ In favorites' : '♡ Favorite';
         $('#sim').innerHTML = ''; $('#simt').textContent = '';
         $('#modal').hidden = false;

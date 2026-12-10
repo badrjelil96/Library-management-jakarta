@@ -34,7 +34,8 @@
       <div class="bar"><i id="mb" style="width:0"></i></div>
       <p class="muted" id="ms"></p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a class="btn" id="mborrow" href="<%= ctx %>/loans/borrow">📥 Borrow</a>
+        <%-- Set per book by catalog.js: Borrow / Reserve for members, Manage for staff. --%>
+        <a class="btn" id="mborrow" href="<%= ctx %>/books">📥 Borrow</a>
         <button class="ibtn" id="mfav" type="button">♡ Favorite</button>
       </div>
       <div class="muted" style="margin-top:16px" id="simt"></div>

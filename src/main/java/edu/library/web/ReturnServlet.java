@@ -48,7 +48,8 @@ public class ReturnServlet extends HttpServlet {
         if (errors.isEmpty()) {
             long late = service.daysLateOf(loanId);
             session.setAttribute("flash", late > 0
-                    ? "Book returned, late by " + late + " day(s)."
+                    ? "Book returned, late by " + late + " day(s). Fine: "
+                            + edu.library.service.FineService.amountFor(late) + " RMB."
                     : "Book returned on time.");
         } else {
             session.setAttribute("flashError", String.join(" ", errors));

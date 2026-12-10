@@ -15,7 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LoginServlet extends HttpServlet {
     private static final int MAX_FAILS = 5;
     private static final long LOCK_MS = 5 * 60_000L;
-    private static final Map<String, long[]> FAILS = new ConcurrentHashMap<>(); // [count, lockedUntil]
+    private static final int MAX_KEYS = 10_000;
+    private static final Map<String, long[]> FAILS = new ConcurrentHashMap<>(); // [count, lockedUntil, lastFail]
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -34,7 +35,9 @@ public class LoginServlet extends HttpServlet {
         String username = req.getParameter("username") == null ? "" : req.getParameter("username").trim();
         if (username.length() > 50) username = username.substring(0, 50);
         String password = req.getParameter("password");
-        String key = username.toLowerCase();
+        // Count failures per username AND client address: someone else typing a wrong password
+        // for your username must not lock you out (5 tries -> 5 min, for that address only).
+        String key = username.toLowerCase() + "|" + req.getRemoteAddr();
         long now = System.currentTimeMillis();
 
         long[] f = FAILS.get(key);
@@ -47,14 +50,20 @@ public class LoginServlet extends HttpServlet {
         if (user != null && "ACTIVE".equals(user.getStatus())
                 && PasswordUtil.verify(password, user.getPasswordHash())) {
             FAILS.remove(key);
-            req.changeSessionId();
+            // New session id after login (prevents session fixation). Only when a session exists:
+            // changeSessionId() throws (HTTP 500) for a request without one.
+            if (req.getSession(false) != null) req.changeSessionId();
             req.getSession().setAttribute(CurrentUser.SESSION_KEY, user);
             resp.sendRedirect(req.getContextPath() + "/dashboard");
             return;
         }
-        if (FAILS.size() > 10_000) FAILS.clear();
-        long[] c = FAILS.computeIfAbsent(key, k -> new long[2]);
+        // Too many entries: drop only those not locked and quiet for LOCK_MS. Clearing the whole map
+        // (as before) let an attacker unlock every account by trying 10 000 made-up usernames.
+        if (FAILS.size() > MAX_KEYS) FAILS.values().removeIf(v -> v[1] <= now && now - v[2] > LOCK_MS);
+        long[] c = FAILS.computeIfAbsent(key, k -> new long[3]);
         synchronized (c) {
+            if (now - c[2] > LOCK_MS) c[0] = 0;          // old failures are forgotten after 5 min
+            c[2] = now;
             if (++c[0] >= MAX_FAILS) { c[1] = now + LOCK_MS; c[0] = 0; }
         }
         fail(req, resp, "Wrong username or password");

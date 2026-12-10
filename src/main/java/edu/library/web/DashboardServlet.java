@@ -14,6 +14,9 @@ import java.util.Locale;
 
 @WebServlet("/dashboard")
 public class DashboardServlet extends HttpServlet {
+    /** A loan due within this many days is shown as a reminder on the member's dashboard. */
+    static final int REMINDER_DAYS = 2;
+
     @Override
     @SuppressWarnings("unchecked")
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -46,6 +49,25 @@ public class DashboardServlet extends HttpServlet {
         req.setAttribute("greeting", h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
         req.setAttribute("today", LocalDate.now()
                 .format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)));
+        edu.library.model.User me = edu.library.util.CurrentUser.get(req);
+        if (edu.library.service.BorrowService.canBorrow(me)) {
+            // FR-24: books kept for the member; FR-22: unpaid fines.
+            req.setAttribute("readyReservations", new edu.library.service.ReservationService().readyFor(me.getId()));
+            req.setAttribute("unpaidFines", new edu.library.service.FineService().unpaidTotal(me.getId()));
+            // Due-date reminders (FR-24 notifications; survey Q4: 30% forget the return date):
+            // loans due within REMINDER_DAYS, and loans already late (each day costs a fine).
+            LocalDate today = LocalDate.now();
+            java.util.List<String[]> reminders = new java.util.ArrayList<>();   // {css class, text}
+            for (edu.library.model.BorrowRecord l : new edu.library.dao.BorrowRecordDao().findOpenByUser(me.getId())) {
+                long d = java.time.temporal.ChronoUnit.DAYS.between(today, l.getDueDate());
+                String t = l.getBook().getTitle();
+                if (d < 0) reminders.add(new String[]{"err", "⏰ \"" + t + "\" is " + (-d) + " day(s) late: return it today ("
+                        + edu.library.service.FineService.FINE_PER_DAY.stripTrailingZeros().toPlainString() + " RMB per late day)."});
+                else if (d <= REMINDER_DAYS) reminders.add(new String[]{"warn", "📅 \"" + t + "\" is due "
+                        + (d == 0 ? "today" : d == 1 ? "tomorrow" : "in " + d + " days") + " (" + l.getDueDateText() + ")."});
+            }
+            req.setAttribute("reminders", reminders);
+        }
         req.getRequestDispatcher("/WEB-INF/views/dashboard.jsp").forward(req, resp);
     }
 }

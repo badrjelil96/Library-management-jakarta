@@ -4,5 +4,6 @@
 - 10 RMB per overdue day, no maximum (Requirements Document, FR-21).
 - Fines can be marked paid by LIBRARIAN and ADMIN.
 - The alternative (1 MAD/day, cap 50 MAD) came from an earlier detailed-design draft and is not used.
-- Status: working decision, NOT confirmed by the supervisor. If the supervisor answers
-  differently, change FinePolicy only and update the documents.
+- Status: **final** (team decision, 10/12/2026). The fine stays 10 RMB per overdue day, as
+  in the Requirements Document. To change it later: `FineService.FINE_PER_DAY` (and a cap in
+  `FineService.amountFor` if one is wanted), the fine test cases and the documents.

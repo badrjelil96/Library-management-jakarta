@@ -24,3 +24,7 @@ hs_err_pid*
 replay_pid*
 .smarttomcat/
 target/
+
+# IDE settings (personal, IntelliJ rebuilds them from pom.xml)
+.idea/
+*.iml
