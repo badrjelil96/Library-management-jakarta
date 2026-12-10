@@ -1,3 +1,4 @@
+
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <!DOCTYPE html>
@@ -23,33 +24,60 @@
     </style>
 </head>
 <body>
+
 <h1>Book Catalogue</h1>
 
-<c:if test="${not empty flash}"><div class="flash"><c:out value="${flash}"/></div></c:if>
+<c:if test="${not empty flash}">
+    <div class="flash"><c:out value="${flash}"/></div>
+</c:if>
 
 <form class="filters" method="get" action="${pageContext.request.contextPath}/books">
     <input type="text" name="title" placeholder="Title" value="<c:out value='${title}'/>">
     <input type="text" name="author" placeholder="Author" value="<c:out value='${author}'/>">
+
     <select name="category">
         <option value="">All categories</option>
         <c:forEach var="cat" items="${categories}">
-            <option value="<c:out value='${cat}'/>" ${cat.equalsIgnoreCase(category) ? 'selected' : ''}><c:out value="${cat}"/></option>
+            <option value="<c:out value='${cat}'/>"
+                ${cat.equalsIgnoreCase(category) ? 'selected' : ''}>
+                <c:out value="${cat}"/>
+            </option>
         </c:forEach>
     </select>
+
     <button class="btn btn-primary" type="submit">Search</button>
     <a class="btn" href="${pageContext.request.contextPath}/books">Reset</a>
 </form>
 
-<p><a class="btn btn-primary" href="${pageContext.request.contextPath}/books?action=new">+ Add book</a></p>
+<!-- Only Librarians can add books -->
+<c:if test="${isLibrarian}">
+    <p>
+        <a class="btn btn-primary"
+           href="${pageContext.request.contextPath}/books?action=new">
+            + Add book
+        </a>
+    </p>
+</c:if>
 
 <div class="table-wrap">
 <table>
     <thead>
     <tr>
-        <th>Title</th><th>Author</th><th>ISBN</th><th>Category</th>
-        <th>Total</th><th>Available</th><th>Borrowed</th><th>Actions</th>
+        <th>Title</th>
+        <th>Author</th>
+        <th>ISBN</th>
+        <th>Category</th>
+        <th>Total</th>
+        <th>Available</th>
+        <th>Borrowed</th>
+
+        <!-- Actions column only for Librarians -->
+        <c:if test="${isLibrarian}">
+            <th>Actions</th>
+        </c:if>
     </tr>
     </thead>
+
     <tbody>
     <c:forEach var="b" items="${books}">
         <tr>
@@ -58,25 +86,49 @@
             <td><c:out value="${b.isbn}"/></td>
             <td><c:out value="${b.category}"/></td>
             <td>${b.totalCopies}</td>
-            <td class="${b.availableCopies == 0 ? 'low' : ''}">${b.availableCopies}</td>
-            <td>${b.borrowedCopies}</td>
-            <td>
-                <a class="btn" href="${pageContext.request.contextPath}/books?action=view&id=${b.id}">View</a>
-                <a class="btn" href="${pageContext.request.contextPath}/books?action=edit&id=${b.id}">Edit</a>
-                <form class="inline" method="post" action="${pageContext.request.contextPath}/books"
-                      onsubmit="return confirm('Delete this book?');">
-                    <input type="hidden" name="action" value="delete">
-                    <input type="hidden" name="id" value="${b.id}">
-                    <button class="btn btn-danger" type="submit">Delete</button>
-                </form>
+            <td class="${b.availableCopies == 0 ? 'low' : ''}">
+                ${b.availableCopies}
             </td>
+            <td>${b.borrowedCopies}</td>
+
+            <!-- View, Edit and Delete only for Librarians -->
+            <c:if test="${isLibrarian}">
+                <td>
+                    <a class="btn"
+                       href="${pageContext.request.contextPath}/books?action=view&id=${b.id}">
+                        View
+                    </a>
+
+                    <a class="btn"
+                       href="${pageContext.request.contextPath}/books?action=edit&id=${b.id}">
+                        Edit
+                    </a>
+
+                    <form class="inline"
+                          method="post"
+                          action="${pageContext.request.contextPath}/books"
+                          onsubmit="return confirm('Delete this book?');">
+
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="id" value="${b.id}">
+
+                        <button class="btn btn-danger" type="submit">
+                            Delete
+                        </button>
+                    </form>
+                </td>
+            </c:if>
         </tr>
     </c:forEach>
+
     <c:if test="${empty books}">
-        <tr><td colspan="8">No books found.</td></tr>
+        <tr>
+            <td colspan="${isLibrarian ? 8 : 7}">No books found.</td>
+        </tr>
     </c:if>
     </tbody>
 </table>
 </div>
+
 </body>
 </html>
