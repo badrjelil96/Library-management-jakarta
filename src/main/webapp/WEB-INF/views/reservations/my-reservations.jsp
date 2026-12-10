@@ -5,7 +5,7 @@
 <div class="loans">
 <c:if test="${not empty flash}"><div class="alert ok"><c:out value="${flash}"/></div></c:if>
 <c:if test="${not empty flashError}"><div class="alert err"><c:out value="${flashError}"/></div></c:if>
-<p class="muted">When a reserved book comes back, it is kept for you for ${holdDays} days. When no copy is free, use the <b>Reserve</b> button in the Books list.</p>
+<p class="muted">When a reserved book comes back, it is kept for you for ${holdDays} days. When no copy is free, open the book from the Books list and press <b>Reserve</b>.</p>
 <c:choose>
     <c:when test="${empty reservations}"><div class="card">You have no reservations. <a href="${pageContext.request.contextPath}/books">Open the Books list</a>.</div></c:when>
     <c:otherwise>
@@ -26,7 +26,7 @@
                         </c:if>
                         <c:if test="${r.status == 'WAITING' or r.status == 'READY'}">
                             <form method="post" action="${pageContext.request.contextPath}/reservations" class="inline"
-                                  onsubmit="return confirm('Cancel this reservation?');">
+                                  onsubmit="return confirm('Cancel this reservation?');"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                                 <input type="hidden" name="action" value="cancel">
                                 <input type="hidden" name="id" value="${r.id}">
                                 <button type="submit" class="btn btn-light">Cancel</button>

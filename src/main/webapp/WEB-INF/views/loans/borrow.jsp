@@ -18,13 +18,13 @@
     </dl>
 </div>
 
-<form method="post" action="${pageContext.request.contextPath}/loans/borrow" class="inline">
+<form method="post" action="${pageContext.request.contextPath}/loans/borrow" class="inline"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
     <input type="hidden" name="bookId" value="${book.id}">
     <button type="submit" class="btn" <c:if test="${not empty errors}">disabled</c:if>>Confirm</button>
 </form>
 <a class="btn btn-light" href="${pageContext.request.contextPath}/books?action=view&id=${book.id}">Cancel</a>
 <c:if test="${book.availableCopies <= 0}">
-<form method="post" action="${pageContext.request.contextPath}/reservations" class="inline">
+<form method="post" action="${pageContext.request.contextPath}/reservations" class="inline"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
     <input type="hidden" name="action" value="reserve">
     <input type="hidden" name="bookId" value="${book.id}">
     <button type="submit" class="btn">Reserve this book</button>

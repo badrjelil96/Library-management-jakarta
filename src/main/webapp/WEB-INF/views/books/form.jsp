@@ -6,7 +6,7 @@
 <c:if test="${not empty errors}">
     <div class="alert err"><ul><c:forEach var="e" items="${errors}"><li><c:out value="${e}"/></li></c:forEach></ul></div>
 </c:if>
-<form method="post" action="${pageContext.request.contextPath}/books" class="card form" style="max-width:560px">
+<form method="post" action="${pageContext.request.contextPath}/books" class="card form" style="max-width:560px"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
     <input type="hidden" name="action" value="save">
     <input type="hidden" name="id" value="${book.id}">
     <div class="field"><label>Title</label><input type="text" name="title" required maxlength="200" value="<c:out value='${book.title}'/>"></div>

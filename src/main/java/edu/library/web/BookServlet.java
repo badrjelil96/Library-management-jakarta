@@ -21,7 +21,7 @@ import java.util.List;
  * GET  /books                  -> list + search/filter
  * GET  /books?action=new       -> empty form (Librarian only)
  * GET  /books?action=edit&id=1 -> edit form (Librarian only)
- * GET  /books?action=view&id=1 -> details (Librarian only)
+ * GET  /books?action=view&id=1 -> details (every logged-in user; members borrow or reserve from here)
  * POST /books?action=save      -> add or update (Librarian only)
  * POST /books?action=delete    -> delete (Librarian only)
  */
@@ -81,11 +81,7 @@ public class BookServlet extends HttpServlet {
             }
 
             case "view" -> {
-                if (!isLibrarian) {
-                    resp.sendError(HttpServletResponse.SC_FORBIDDEN);
-                    return;
-                }
-
+                // Open to members too: details.jsp holds their Borrow / Reserve buttons.
                 Book book = service.getBook(parseLong(req.getParameter("id")));
 
                 if (book == null) {

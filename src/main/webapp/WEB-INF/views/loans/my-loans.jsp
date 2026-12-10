@@ -29,7 +29,7 @@
                     <td>
                         <c:choose>
                             <c:when test="${renewable[r.id]}">
-                                <form method="post" action="${pageContext.request.contextPath}/loans/renew" class="inline">
+                                <form method="post" action="${pageContext.request.contextPath}/loans/renew" class="inline"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                                     <input type="hidden" name="loanId" value="${r.id}">
                                     <button type="submit" class="btn">Renew</button>
                                 </form>

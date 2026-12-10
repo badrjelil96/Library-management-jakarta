@@ -32,7 +32,7 @@
                         <c:if test="${r.status == 'OVERDUE'}"><br><span class="muted">${r.daysLate} day(s) late</span></c:if>
                     </td>
                     <td>
-                        <form method="post" action="${pageContext.request.contextPath}/admin/returns" class="inline">
+                        <form method="post" action="${pageContext.request.contextPath}/admin/returns" class="inline"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                             <input type="hidden" name="loanId" value="${r.id}">
                             <input type="hidden" name="q" value="<c:out value='${q}'/>">
                             <button type="submit" class="btn">Return</button>

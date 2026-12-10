@@ -26,7 +26,7 @@
                         <c:when test="${f.paid}"><span class="status status-RETURNED">PAID</span> <span class="muted">${f.paidAtText}</span></c:when>
                         <c:otherwise>
                             <form method="post" action="${pageContext.request.contextPath}/admin/fines" class="inline"
-                                  onsubmit="return confirm('Mark this fine as paid?');">
+                                  onsubmit="return confirm('Mark this fine as paid?');"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                                 <input type="hidden" name="fineId" value="${f.id}">
                                 <input type="hidden" name="q" value="<c:out value='${q}'/>">
                                 <input type="hidden" name="all" value="${all ? '1' : '0'}">

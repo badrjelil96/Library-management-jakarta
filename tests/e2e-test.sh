@@ -22,7 +22,11 @@ pass=0; fail=0
 check() { if echo "$2" | grep -q -- "$3"; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1  (expected: $3)"; fail=$((fail+1)); fi; }
 code() { curl -s -o /dev/null -w '%{http_code}' -b "$1" "$B$2"; }
 get()  { curl -s -L -b "$1" -c "$1" "$B$2"; }
-post() { curl -s -L -b "$1" -c "$1" "$B$2" --data "$3"; }
+# Every logged-in POST carries the session's CSRF token, read from a page that has forms.
+tok()  { curl -s -b "$1" -c "$1" "$B/profile" | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//; s/"$//'; }
+post() { curl -s -L -b "$1" -c "$1" "$B$2" --data "csrf=$(tok "$1")&$3"; }
+# Same as post, but prints only the HTTP status (no redirects followed).
+pcode() { curl -s -o /dev/null -w '%{http_code}' -b "$1" -c "$1" "$B$2" --data "csrf=$(tok "$1")&$3"; }
 login() { rm -f "$1"; curl -s -o /dev/null -c "$1" "$B/login" --data-urlencode "username=$2" --data-urlencode "password=$PW"; }
 uid() { sql "SELECT id FROM users WHERE username='$1'"; }
 bid() { sql "SELECT id FROM books WHERE isbn='$1'"; }
@@ -62,7 +66,7 @@ check "FR-10 student sees the catalogue" "$(get $S /books)" "Clean Code"
 check "FR-11 search by author" "$(get $S '/books?author=Bloch')" "Effective Java"
 check "FR-12 filter by category" "$(get $S '/books?category=Networks')" "Computer Networking"
 check "FR-05 student cannot open add form (403)" "$(code $S '/books?action=new')" "403"
-check "FR-05 student cannot delete (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $S "$B/books" --data "action=delete&id=1")" "403"
+check "FR-05 student cannot delete (403)" "$(pcode $S /books "action=delete&id=1")" "403"
 check "FR-07 librarian adds a book" "$(post $L /books 'action=save&title=Test+Book&author=Tester&isbn=TEST-1&category=Test&totalCopies=1')" "Book added"
 check "FR-14 duplicate ISBN refused" "$(post $L /books 'action=save&title=Other&author=X&isbn=TEST-1&category=Test&totalCopies=1')" "ISBN already exists"
 X=$(bid TEST-1)
@@ -102,7 +106,7 @@ L3=$(sql "SELECT id FROM borrow_records WHERE book_id=$C3 AND return_date IS NUL
 check "RN-04 unpaid fine blocks renewal" "$(post $S /loans/renew loanId=$L3)" "unpaid fines"
 check "FR-22 librarian sees unpaid fines" "$(get $L /admin/fines)" "Test Student"
 F=$(sql "SELECT id FROM fines WHERE borrow_record_id=$L2")
-check "FR-22 student cannot mark paid (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $S "$B/admin/fines" --data fineId=$F)" "403"
+check "FR-22 student cannot mark paid (403)" "$(pcode $S /admin/fines "fineId=$F")" "403"
 check "FR-22 librarian marks paid" "$(post $L /admin/fines fineId=$F)" "Fine marked as paid"
 check "FR-22 cannot pay twice" "$(post $L /admin/fines fineId=$F)" "already paid"
 check "BR-04 member can borrow again" "$(post $S /loans/borrow bookId=$C4)" "Book borrowed"
@@ -138,6 +142,14 @@ check "FR-27 monthly statistics" "$R" "Monthly borrowing"
 check "reports show paid fines" "$R" "50.00 RMB paid"
 
 echo "== Security and accounts"
+check "CSRF: borrow without token refused (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $T "$B/loans/borrow" --data "bookId=1")" "403"
+check "CSRF: borrow with a wrong token refused (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $T "$B/loans/borrow" --data "csrf=forged&bookId=1")" "403"
+check "CSRF: book delete without token refused (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $L "$B/books" --data "action=delete&id=1")" "403"
+P=$(get $L /books); check "CSRF: every POST form on the staff book list has the token" "$(echo "$P" | grep -ciE '<form[^>]*method="post"') $(echo "$P" | grep -c 'name="csrf"')" "^\([1-9][0-9]*\) \1$"
+check "member can open book details (no 403)" "$(code $T '/books?action=view&id=1')" "200"
+check "details page offers Borrow or Reserve to members" "$(get $T '/books?action=view&id=1')" "Borrow this book"
+check "UTF-8 form data kept (Arabic book title)" "$(post $L /books "action=save&title=%D9%83%D8%AA%D8%A7%D8%A8&author=A&isbn=AR-1&category=Test&totalCopies=1" >/dev/null; sql "SELECT HEX(title) FROM books WHERE isbn='AR-1'")" "^D983D8AAD8A7D8A8$"
+post $L /books "action=delete&id=$(bid AR-1)" >/dev/null
 check "login without a session cookie works (no 500)" "$(curl -s -o /dev/null -w '%{http_code}' "$B/login" --data-urlencode username=teacher1 --data-urlencode "password=$PW")" "302"
 check "no /db-test page (404)" "$(code $A /db-test)" "404"
 check "pages are UTF-8 (title not garbled)" "$(get $A /dashboard)" "Dashboard · UniLibrary"

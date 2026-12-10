@@ -16,7 +16,7 @@
     <h3 style="margin-top:0">Change password</h3>
     <% if (request.getAttribute("ok") != null) { %><div class="alert ok"><%= request.getAttribute("ok") %></div><% } %>
     <% if (request.getAttribute("err") != null) { %><div class="alert err"><%= request.getAttribute("err") %></div><% } %>
-    <form method="post" action="<%= ctx %>/profile">
+    <form method="post" action="<%= ctx %>/profile"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
       <div class="field"><label>Current password</label><input type="password" name="old" required></div>
       <div class="field"><label>New password</label><input id="np" type="password" name="np" required minlength="8">
         <div class="meter"><i id="meter"></i></div></div>

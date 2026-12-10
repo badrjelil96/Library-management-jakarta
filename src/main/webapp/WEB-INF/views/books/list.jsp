@@ -2,7 +2,7 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <% request.setAttribute("pageTitle", "Book catalogue"); request.setAttribute("active", "books"); %>
 <%@ include file="/WEB-INF/views/_top.jspf" %>
-<%-- isLibrarian is set by BookServlet (LIBRARIAN or ADMIN). Members only search and borrow/reserve. --%>
+<%-- isLibrarian is set by BookServlet (LIBRARIAN or ADMIN). Members search, open details, borrow or reserve. --%>
 <div class="loans">
 <c:if test="${not empty flash}"><div class="alert ok"><c:out value="${flash}"/></div></c:if>
 
@@ -25,7 +25,7 @@
     <tr><th>Title</th><th>Author</th><th>ISBN</th><th>Category</th><th>Total</th><th>Available</th><th>Borrowed</th><th>Actions</th></tr>
     <c:forEach var="b" items="${books}">
         <tr>
-            <td><b><c:out value="${b.title}"/></b></td>
+            <td><a href="${pageContext.request.contextPath}/books?action=view&id=${b.id}"><b><c:out value="${b.title}"/></b></a></td>
             <td><c:out value="${b.author}"/></td>
             <td><c:out value="${b.isbn}"/></td>
             <td><c:out value="${b.category}"/></td>
@@ -38,15 +38,15 @@
                         <a class="btn btn-light" href="${pageContext.request.contextPath}/books?action=view&id=${b.id}">View</a>
                         <a class="btn btn-light" href="${pageContext.request.contextPath}/books?action=edit&id=${b.id}">Edit</a>
                         <form class="inline" method="post" action="${pageContext.request.contextPath}/books"
-                              onsubmit="return confirm('Delete this book?');">
+                              onsubmit="return confirm('Delete this book?');"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="id" value="${b.id}">
                             <button class="btn btn-danger" type="submit">Delete</button>
                         </form>
                     </c:when>
                     <c:otherwise>
-                        <%-- The borrow page offers "Reserve" when no copy is free. --%>
-                        <a class="btn btn-light" href="${pageContext.request.contextPath}/loans/borrow?bookId=${b.id}">${b.availableCopies > 0 ? 'Borrow' : 'Reserve'}</a>
+                        <%-- The details page offers Borrow, or Reserve when no copy is free. --%>
+                        <a class="btn btn-light" href="${pageContext.request.contextPath}/books?action=view&id=${b.id}">${b.availableCopies > 0 ? 'View / Borrow' : 'View / Reserve'}</a>
                     </c:otherwise>
                 </c:choose>
             </td>

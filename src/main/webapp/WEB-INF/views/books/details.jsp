@@ -22,7 +22,7 @@
                     <a class="btn" href="${pageContext.request.contextPath}/loans/borrow?bookId=${book.id}">Borrow this book</a>
                 </c:when>
                 <c:otherwise>
-                    <form class="inline" method="post" action="${pageContext.request.contextPath}/reservations">
+                    <form class="inline" method="post" action="${pageContext.request.contextPath}/reservations"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                         <input type="hidden" name="action" value="reserve">
                         <input type="hidden" name="bookId" value="${book.id}">
                         <button class="btn" type="submit">No copy available – Reserve</button>
