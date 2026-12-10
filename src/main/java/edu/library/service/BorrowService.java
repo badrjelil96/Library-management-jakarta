@@ -134,11 +134,18 @@ public class BorrowService {
 
         List<String> result = inTransaction(em -> {
             List<String> errs = new ArrayList<>();
-            // Lock the member first and re-check the per-member rules: two requests sent at the
-            // same moment by one member must not both pass the limit check above.
+            // Take both locks before reading anything else, in the shared order: member, then book.
+            // A new fine locks the member and a reservation change locks the book, so once we hold
+            // these locks the checks below see every committed change and nothing can change them
+            // until we commit. (The check above was only a fast answer for the page.)
             User managedUser = em.find(User.class, user.getId(), LockModeType.PESSIMISTIC_WRITE);
             if (managedUser == null) {
                 errs.add("Member account not found.");
+                return errs;
+            }
+            Book book = em.find(Book.class, bookId, LockModeType.PESSIMISTIC_WRITE);
+            if (book == null) {
+                errs.add("Book not found.");
                 return errs;
             }
             // The session copy of the user may be old: the librarian can disable an account after login.
@@ -146,19 +153,26 @@ public class BorrowService {
                 errs.add("Your account is disabled. Please contact the library.");                // BR-06
                 return errs;
             }
+            Integer uid = managedUser.getId();
+            if (hooks.hasUnpaidFines(em, uid)) {
+                errs.add("You have unpaid fines. Please pay them at the library desk first.");    // BR-04
+                return errs;
+            }
+            if (dao.hasOverdue(em, uid, today())) {
+                errs.add("Return your overdue book first.");                                     // BR-05
+                return errs;
+            }
             int max = maxLoansFor(managedUser);
-            if (dao.countOpenByUser(em, managedUser.getId()) >= max) {
+            if (dao.countOpenByUser(em, uid) >= max) {
                 errs.add("Borrowing limit reached (" + max + " books).");                         // BR-02
                 return errs;
             }
-            if (dao.hasOpenLoan(em, managedUser.getId(), bookId)) {
+            if (dao.hasOpenLoan(em, uid, bookId)) {
                 errs.add("You already borrowed this book.");                                      // BR-07
                 return errs;
             }
-            // Lock the book row so two members cannot take the last copy at the same time.
-            Book book = em.find(Book.class, bookId, LockModeType.PESSIMISTIC_WRITE);
-            if (book == null) {
-                errs.add("Book not found.");
+            if (hooks.isReservedForAnotherMember(em, bookId, uid)) {
+                errs.add("This copy is reserved for another member.");                            // BR-09
                 return errs;
             }
             if (book.getAvailableCopies() <= 0) {
@@ -166,7 +180,7 @@ public class BorrowService {
                 return errs;
             }
             book.setAvailableCopies(book.getAvailableCopies() - 1);                               // BR-08
-            em.persist(new BorrowRecord(managedUser, book, today(), dueDateFor(user)));
+            em.persist(new BorrowRecord(managedUser, book, today(), dueDateFor(managedUser)));
             return errs;
         });
         if (result.isEmpty()) hooks.onBorrowed(bookId, user.getId());                           // reservation fulfilled
@@ -220,6 +234,14 @@ public class BorrowService {
 
     /** Reason the loan cannot be renewed, or null if it can (RN-02, RN-04). */
     public String renewBlocker(User user, BorrowRecord loan) {
+        return renewBlocker(null, user, loan);
+    }
+
+    /**
+     * Same rules; with an EntityManager the fine and reservation checks run inside that
+     * transaction (renew calls it after locking the member, the loan and the book).
+     */
+    private String renewBlocker(EntityManager em, User user, BorrowRecord loan) {
         if (user == null || loan == null || !loan.getUser().getId().equals(user.getId())) {
             return "Loan not found.";
         }
@@ -227,10 +249,13 @@ public class BorrowService {
         if (!loan.isOpen()) return "This book was already returned.";
         if (loan.isOverdue(today())) return "Loan is overdue – it cannot be renewed.";
         if (loan.getRenewCount() >= MAX_RENEWALS) return "Already renewed.";
-        if (hooks.hasUnpaidFines(user.getId())) return "You have unpaid fines.";
-        if (hooks.isReservedForAnotherMember(loan.getBook().getId(), user.getId())) {
-            return "Book reserved by another member.";
-        }
+        Integer uid = user.getId();
+        Long bookId = loan.getBook().getId();
+        boolean fined = em == null ? hooks.hasUnpaidFines(uid) : hooks.hasUnpaidFines(em, uid);
+        if (fined) return "You have unpaid fines.";
+        boolean reserved = em == null ? hooks.isReservedForAnotherMember(bookId, uid)
+                                      : hooks.isReservedForAnotherMember(em, bookId, uid);
+        if (reserved) return "Book reserved by another member.";
         return null;
     }
 
@@ -249,16 +274,21 @@ public class BorrowService {
         }
         return inTransaction(em -> {
             List<String> errs = new ArrayList<>();
+            // Same lock order as borrow (member, then loan, then book), then check every rule again:
+            // a fine or a reservation may have been created after the check above.
+            User member = em.find(User.class, user.getId(), LockModeType.PESSIMISTIC_WRITE);
             BorrowRecord loan = em.find(BorrowRecord.class, loanId, LockModeType.PESSIMISTIC_WRITE);
-            if (!loan.isOpen()) {                            // re-check inside the lock
-                errs.add("This book was already returned.");
+            if (member == null || loan == null) {
+                errs.add("Loan not found.");
                 return errs;
             }
-            if (loan.getRenewCount() >= MAX_RENEWALS) {
-                errs.add("Already renewed.");
+            em.find(Book.class, loan.getBook().getId(), LockModeType.PESSIMISTIC_WRITE);
+            String reason = renewBlocker(em, member, loan);
+            if (reason != null) {
+                errs.add(reason);
                 return errs;
             }
-            loan.setDueDate(loan.getDueDate().plusDays(loanDaysFor(user)));                       // RN-03
+            loan.setDueDate(loan.getDueDate().plusDays(loanDaysFor(member)));                     // RN-03
             loan.setRenewCount(loan.getRenewCount() + 1);
             return errs;
         });

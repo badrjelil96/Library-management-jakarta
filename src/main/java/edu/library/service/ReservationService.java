@@ -31,7 +31,8 @@ public class ReservationService {
         expireOld();
         return Tx.run(em -> {
             List<String> errors = new ArrayList<>();
-            User member = user == null ? null : em.find(User.class, user.getId());
+            // Lock order: member, then book (same as borrow and renew).
+            User member = user == null ? null : em.find(User.class, user.getId(), LockModeType.PESSIMISTIC_WRITE);
             if (member == null || !BorrowService.canBorrow(member)) {
                 errors.add("Only students and teachers can reserve books.");
                 return errors;
@@ -103,16 +104,25 @@ public class ReservationService {
         if (bookId == null) return false;
         expireOld();
         try (EntityManager em = edu.library.util.JPAUtil.createEntityManager()) {
-            Book book = em.find(Book.class, bookId);
-            if (book == null) return false;
-            List<Reservation> ready = dao.findReadyForBook(em, bookId);
-            boolean mine = ready.stream().anyMatch(r -> r.getUser().getId().equals(userId));
-            if (mine) return false;
-            if (book.getAvailableCopies() - ready.size() > 0) return false;
-            // No free copy left for this member: the copies are kept for others (borrow),
-            // or somebody waits for the book (renew).
-            return !ready.isEmpty() || dao.findNextWaiting(em, bookId) != null;
+            return isReservedForAnotherMember(em, bookId, userId);
         }
+    }
+
+    /**
+     * Same check inside the caller's transaction. The caller must hold the lock on the book row:
+     * reserve, promote and expire lock it too, so they cannot change the answer meanwhile.
+     */
+    public boolean isReservedForAnotherMember(EntityManager em, Long bookId, Integer userId) {
+        if (bookId == null) return false;
+        Book book = em.find(Book.class, bookId);
+        if (book == null) return false;
+        List<Reservation> ready = dao.findReadyForBook(em, bookId);
+        boolean mine = ready.stream().anyMatch(r -> r.getUser().getId().equals(userId));
+        if (mine) return false;
+        if (book.getAvailableCopies() - ready.size() > 0) return false;
+        // No free copy left for this member: the copies are kept for others (borrow),
+        // or somebody waits for the book (renew).
+        return !ready.isEmpty() || dao.findNextWaiting(em, bookId) != null;
     }
 
     /** Called after a successful loan: the member's reservation of this book is fulfilled. */
@@ -128,7 +138,8 @@ public class ReservationService {
     public void expireOld() {
         LocalDate today = LocalDate.now();
         Tx.run(em -> {
-            List<Long> books = dao.findBooksWithExpired(em, today);
+            List<Long> books = new ArrayList<>(dao.findBooksWithExpired(em, today));
+            books.sort(null);                       // always lock books in the same order
             if (books.isEmpty()) return new ArrayList<>();
             for (Long id : books) em.find(Book.class, id, LockModeType.PESSIMISTIC_WRITE);
             dao.expire(em, today);

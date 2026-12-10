@@ -1,6 +1,7 @@
 package edu.library.service;
 
 import edu.library.model.BorrowRecord;
+import jakarta.persistence.EntityManager;
 
 /** Real hooks between Borrowing (Module 3) and Fines & Reservations (Module 4). */
 public class LibraryPolicyHooks implements LoanPolicyHooks {
@@ -14,6 +15,14 @@ public class LibraryPolicyHooks implements LoanPolicyHooks {
     @Override
     public boolean isReservedForAnotherMember(Long bookId, Integer userId) {
         return reservations.isReservedForAnotherMember(bookId, userId);
+    }
+
+    @Override
+    public boolean hasUnpaidFines(EntityManager em, Integer userId) { return fines.hasUnpaidFines(em, userId); }
+
+    @Override
+    public boolean isReservedForAnotherMember(EntityManager em, Long bookId, Integer userId) {
+        return reservations.isReservedForAnotherMember(em, bookId, userId);
     }
 
     @Override

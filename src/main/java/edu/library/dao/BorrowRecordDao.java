@@ -88,16 +88,21 @@ public class BorrowRecordDao {
     public boolean hasOverdue(Integer userId, LocalDate today) {
         EntityManager em = JPAUtil.createEntityManager();
         try {
-            return em.createQuery(
-                    "SELECT COUNT(r) FROM BorrowRecord r WHERE r.user.id = :uid AND r.status IN :st"
-                            + " AND r.dueDate < :today", Long.class)
-                    .setParameter("uid", userId)
-                    .setParameter("st", OPEN)
-                    .setParameter("today", today)
-                    .getSingleResult() > 0;
+            return hasOverdue(em, userId, today);
         } finally {
             em.close();
         }
+    }
+
+    /** Same check inside the caller's transaction. */
+    public boolean hasOverdue(EntityManager em, Integer userId, LocalDate today) {
+        return em.createQuery(
+                "SELECT COUNT(r) FROM BorrowRecord r WHERE r.user.id = :uid AND r.status IN :st"
+                        + " AND r.dueDate < :today", Long.class)
+                .setParameter("uid", userId)
+                .setParameter("st", OPEN)
+                .setParameter("today", today)
+                .getSingleResult() > 0;
     }
 
     /** True if the member already has this book (BR-07). */

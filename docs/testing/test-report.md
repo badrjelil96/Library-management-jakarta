@@ -157,6 +157,24 @@ Five rounds of simultaneous requests, each followed by a check of the database:
 
 Without the row locks in `BorrowService`, 7 of these 25 checks failed (copies lost or limit passed).
 
+### Regression tests: fine or reservation created during a borrow or renewal
+
+`src/test/java/edu/library/service/BorrowPolicyRaceTest.java` (JUnit 5, against the test database:
+`DB_USER=… DB_PASSWORD=… mvn test`; skipped when `DB_USER` is not set). Each test lets the first
+check pass, then commits a fine or a reservation, exactly as a concurrent request would, before the
+transaction starts. The check made inside the locked transaction must refuse the operation.
+
+| Case | Expected | Before the fix | After |
+|---|---|---|---|
+| Fine created between the check and the borrow | borrow refused, no loan, copies unchanged | FAIL | PASS |
+| Copy kept (READY) for another member in between | borrow refused | FAIL | PASS |
+| Fine created between the check and the renewal | renewal refused, due date unchanged | FAIL | PASS |
+| Another member reserves in between | renewal refused | FAIL | PASS |
+| Normal borrow / normal renewal | still work | PASS | PASS |
+
+Lock order used everywhere: member row → loan row → book row. Fine creation locks the member;
+reserving locks the member then the book; promoting/expiring reservations lock the book (by id order).
+
 ## 4. Non-functional requirements
 
 | ID | How it was checked | Result |
@@ -181,3 +199,4 @@ Without the row locks in `BorrowService`, 7 of these 25 checks failed (copies lo
 | Deleting a book with loan history crashed (foreign key) | refused with a clear message |
 | Two simultaneous requests could pass the borrowing limit or lose a returned copy | row locks and checks inside the transaction |
 | Librarians saw member links that answered 403 | menus depend on the role |
+| A fine or reservation created just before a borrow/renewal transaction was not seen (found in review) | fine and reservation checks repeated inside the transaction, after locking member and book |

@@ -40,6 +40,12 @@ public class FineDao {
         }
     }
 
+    /** Same check inside the caller's transaction. */
+    public boolean hasUnpaid(EntityManager em, Integer userId) {
+        return em.createQuery("SELECT COUNT(f) FROM Fine f WHERE f.user.id = :u AND f.paid = FALSE", Long.class)
+                .setParameter("u", userId).getSingleResult() > 0;
+    }
+
     public BigDecimal unpaidTotal(Integer userId) {
         try (EntityManager em = JPAUtil.createEntityManager()) {
             BigDecimal sum = em.createQuery("SELECT SUM(f.amount) FROM Fine f WHERE f.user.id = :u AND f.paid = FALSE",
