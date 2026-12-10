@@ -12,24 +12,29 @@ import edu.library.util.JPAUtil;
 import edu.library.util.Tx;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -43,9 +48,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  *
  * <p><b>Overlap tests</b> (two transactions at the same time): transaction A takes the lock the real
  * code takes (member row for a fine, book row for a reservation), writes the row and does not commit.
- * The borrow/renew request runs in a worker thread. The test then waits until MySQL itself reports,
- * in {@code performance_schema.data_lock_waits}, a lock request blocked by A, and checks the table
- * of that lock. Only then does A commit. The request must refuse. No sleep or timing is used.
+ * The borrow/renew request runs in a worker thread; a test seam of BorrowService records the MySQL
+ * thread of the worker's transaction. The test waits until MySQL reports, in
+ * {@code performance_schema.data_lock_waits}, that exactly this worker thread is blocked by A's
+ * thread, and checks the table of that lock. Only then does A commit. The request must refuse.
+ * No sleep or timing is used.
  *
  * <p>Needs the test database: DB_USER and DB_PASSWORD (both required by JPAUtil) must be set,
  * otherwise the class is skipped. The overlap tests also need read access to the lock tables:
@@ -260,7 +267,7 @@ class BorrowPolicyRaceTest {
         List<String> result = overlap(em -> {                     // as FineService.createForLateLoan
             User u = em.find(User.class, member.getId(), LockModeType.PESSIMISTIC_WRITE);
             persistUnpaidFine(em, u);
-        }, "users", () -> serviceWith(new LibraryPolicyHooks()).borrow(member, book.getId()));
+        }, "users", service -> service.borrow(member, book.getId()));
 
         assertEquals(List.of("You have unpaid fines. Please pay them at the library desk first."), result);
         assertEquals(0, openLoans());
@@ -272,7 +279,7 @@ class BorrowPolicyRaceTest {
         List<String> result = overlap(em -> {                     // as ReservationService.onBookReturned
             Book b = em.find(Book.class, book.getId(), LockModeType.PESSIMISTIC_WRITE);
             persistReservation(em, em.find(User.class, other.getId()), b, ReservationStatus.READY, false);
-        }, "books", () -> serviceWith(new LibraryPolicyHooks()).borrow(member, book.getId()));
+        }, "books", service -> service.borrow(member, book.getId()));
 
         assertEquals(List.of("This copy is reserved for another member."), result);
         assertEquals(0, openLoans());
@@ -285,7 +292,7 @@ class BorrowPolicyRaceTest {
         List<String> result = overlap(em -> {
             User u = em.find(User.class, member.getId(), LockModeType.PESSIMISTIC_WRITE);
             persistUnpaidFine(em, u);
-        }, "users", () -> serviceWith(new LibraryPolicyHooks()).renew(member, loanId));
+        }, "users", service -> service.renew(member, loanId));
 
         assertEquals(List.of("You have unpaid fines."), result);
         assertEquals(0, renewCount(loanId));
@@ -298,40 +305,44 @@ class BorrowPolicyRaceTest {
             User u = em.find(User.class, other.getId(), LockModeType.PESSIMISTIC_WRITE);
             Book b = em.find(Book.class, book.getId(), LockModeType.PESSIMISTIC_WRITE);
             persistReservation(em, u, b, ReservationStatus.WAITING, false);
-        }, "books", () -> serviceWith(new LibraryPolicyHooks()).renew(member, loanId));
+        }, "books", service -> service.renew(member, loanId));
 
         assertEquals(List.of("Book reserved by another member."), result);
         assertEquals(0, renewCount(loanId));
     }
 
     /**
-     * Opens transaction A and runs {@code write} in it (locks, writes, flushes, no commit). Starts
-     * {@code request} in a worker thread and waits until MySQL reports a lock request blocked by A
-     * on {@code lockedTable}. Then commits A and returns the request's result.
+     * Opens transaction A and runs {@code write} in it (locks, writes, flushes, no commit). Runs
+     * {@code request} on a BorrowService in a worker thread; the service's test seam records the
+     * MySQL thread of the worker's transaction. Waits until MySQL reports that this worker thread is
+     * blocked by A's thread on {@code lockedTable}. Then commits A and returns the request's result.
      *
      * <p>Whatever happens (failed assertion, timeout, exception), A is rolled back if still open, so
      * the worker is released; the worker is awaited; both EntityManagers are closed. If the worker
      * still runs after that, {@link #workerStillRunning} keeps the test rows from being deleted.
      */
-    private List<String> overlap(Consumer<EntityManager> write, String lockedTable, Supplier<List<String>> request)
-            throws Exception {
-        assumeTrue(lockWaitsVisible(), "Overlap tests skipped: grant the DB user SELECT on "
-                + "performance_schema.data_lock_waits and performance_schema.data_locks.");
+    private List<String> overlap(Consumer<EntityManager> write, String lockedTable,
+                                 Function<BorrowService, List<String>> request) throws Exception {
+        String problem = lockInstrumentationProblem();
+        assumeTrue(problem == null, () -> "Overlap tests skipped: " + problem);
+
+        AtomicLong workerThread = new AtomicLong(-1);
+        BorrowService service = serviceWith(new LibraryPolicyHooks());
+        service.onTransactionStarted(em -> workerThread.set(currentThreadId(em)));
 
         ExecutorService pool = Executors.newSingleThreadExecutor();
         EntityManager a = JPAUtil.createEntityManager();
         EntityManager monitor = JPAUtil.createEntityManager();
         try {
             a.getTransaction().begin();
+            long writerThread = currentThreadId(a);
             write.accept(a);
             a.flush();
-            long blockerThread = ((Number) a.createNativeQuery("SELECT PS_CURRENT_THREAD_ID()")
-                    .getSingleResult()).longValue();
 
-            Future<List<String>> worker = pool.submit(request::get);
-            assertEquals(lockedTable, awaitLockWait(monitor, blockerThread, worker),
-                    "the request waited on a lock of the wrong table");
-            a.getTransaction().commit();                         // release: the request continues now
+            Future<List<String>> worker = pool.submit(() -> request.apply(service));
+            assertEquals(lockedTable, awaitLockWait(monitor, writerThread, workerThread, worker),
+                    "the worker waited on a lock of the wrong table");
+            a.getTransaction().commit();                         // release: the worker continues now
 
             return worker.get(30, TimeUnit.SECONDS);
         } finally {
@@ -351,34 +362,80 @@ class BorrowPolicyRaceTest {
     }
 
     /**
-     * Polls MySQL until a lock request is blocked by the given thread and returns the table of the
-     * requested lock. Fails if the worker finishes first (it never waited) or after the deadline.
+     * Polls MySQL until it reports a lock wait whose requesting thread is the worker's transaction
+     * and whose blocking thread is the writer, and returns the table of the requested lock.
+     * Fails if the worker finishes first (it never waited) or after the deadline.
      */
-    private String awaitLockWait(EntityManager monitor, long blockerThread, Future<?> worker) throws Exception {
+    private String awaitLockWait(EntityManager monitor, long writerThread, AtomicLong workerThread,
+                                 Future<?> worker) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LOCK_WAIT_DEADLINE_MS);
+        List<?> seen = List.of();
         while (true) {
-            List<?> tables = monitor.createNativeQuery(
-                    "SELECT l.OBJECT_NAME FROM performance_schema.data_lock_waits w "
-                            + "JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID "
-                            + "WHERE w.BLOCKING_THREAD_ID = :t AND w.REQUESTING_THREAD_ID <> :t")
-                    .setParameter("t", blockerThread).getResultList();
-            if (!tables.isEmpty()) return String.valueOf(tables.get(0));
-            if (worker.isDone()) {
-                fail("the request finished without waiting for the lock: " + worker.get());
+            long workerId = workerThread.get();
+            if (workerId >= 0) {
+                assertNotEquals(writerThread, workerId, "worker and writer use the same MySQL thread");
+                seen = monitor.createNativeQuery(
+                        "SELECT w.REQUESTING_THREAD_ID, w.BLOCKING_THREAD_ID, l.OBJECT_NAME "
+                                + "FROM performance_schema.data_lock_waits w "
+                                + "JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID "
+                                + "WHERE w.BLOCKING_THREAD_ID = :writer")
+                        .setParameter("writer", writerThread).getResultList();
+                for (Object row : seen) {
+                    Object[] r = (Object[]) row;
+                    if (((Number) r[0]).longValue() == workerId) return String.valueOf(r[2]);
+                }
             }
-            if (System.nanoTime() > deadline) fail("MySQL reported no lock wait within " + LOCK_WAIT_DEADLINE_MS + " ms");
+            if (worker.isDone()) {
+                fail("the worker finished without being blocked by the writer: " + worker.get());
+            }
+            if (System.nanoTime() > deadline) {
+                fail("MySQL reported no wait of worker thread " + workerId + " on writer thread "
+                        + writerThread + " within " + LOCK_WAIT_DEADLINE_MS + " ms; waits seen: " + describe(seen));
+            }
             Thread.onSpinWait();
         }
     }
 
-    /** True if the DB user may read the lock tables (see the class comment). */
-    private boolean lockWaitsVisible() {
+    private static String describe(List<?> rows) {
+        StringBuilder sb = new StringBuilder("[");
+        for (Object row : rows) sb.append(java.util.Arrays.toString((Object[]) row)).append(' ');
+        return sb.append(']').toString();
+    }
+
+    /** performance_schema thread id of the connection used by this EntityManager's transaction. */
+    private static long currentThreadId(EntityManager em) {
+        return ((Number) em.createNativeQuery("SELECT PS_CURRENT_THREAD_ID()").getSingleResult()).longValue();
+    }
+
+    /** MySQL error codes meaning "no access to the lock tables" or "instrumentation not available". */
+    private static final Set<Integer> INSTRUMENTATION_UNAVAILABLE = Set.of(
+            1142,   // ER_TABLEACCESS_DENIED_ERROR: SELECT denied on a performance_schema table
+            1227,   // ER_SPECIFIC_ACCESS_DENIED_ERROR
+            1044,   // ER_DBACCESS_DENIED_ERROR: no access to performance_schema
+            1146,   // ER_NO_SUCH_TABLE: data_lock_waits / data_locks missing (MySQL before 8.0)
+            1305);  // ER_SP_DOES_NOT_EXIST: PS_CURRENT_THREAD_ID() missing (MySQL before 8.0.16)
+
+    /**
+     * Null when the lock tables can be used; otherwise why not. Only missing privileges, missing
+     * tables/functions or performance_schema switched off give a reason (the tests are then
+     * skipped). Any other error (connection, SQL, configuration) is thrown and fails the test.
+     */
+    private static String lockInstrumentationProblem() {
         try (EntityManager em = JPAUtil.createEntityManager()) {
+            Number enabled = (Number) em.createNativeQuery("SELECT @@performance_schema").getSingleResult();
+            if (enabled.intValue() != 1) return "performance_schema is OFF on the MySQL server.";
+            currentThreadId(em);
             em.createNativeQuery("SELECT COUNT(*) FROM performance_schema.data_lock_waits").getSingleResult();
-            em.createNativeQuery("SELECT COUNT(*) FROM performance_schema.data_locks WHERE 1 = 0").getResultList();
-            return true;
-        } catch (RuntimeException e) {
-            return false;
+            em.createNativeQuery("SELECT COUNT(*) FROM performance_schema.data_locks WHERE 1 = 0").getSingleResult();
+            return null;
+        } catch (PersistenceException e) {
+            for (Throwable t = e; t != null; t = t.getCause()) {
+                if (t instanceof SQLException sql && INSTRUMENTATION_UNAVAILABLE.contains(sql.getErrorCode())) {
+                    return "grant the DB user SELECT on performance_schema.data_lock_waits and "
+                            + "performance_schema.data_locks (MySQL 8.0.16+). MySQL said: " + sql.getMessage();
+                }
+            }
+            throw e;
         }
     }
 

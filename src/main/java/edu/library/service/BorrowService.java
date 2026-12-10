@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -34,6 +35,13 @@ public class BorrowService {
     private final LoanPolicyHooks hooks;
     private final Clock clock;
 
+    /**
+     * Test seam: called right after each transaction of this service begins, before any lock or
+     * query, with that transaction's EntityManager. No-op in the application. Tests use it to learn
+     * which MySQL connection the transaction uses.
+     */
+    private Consumer<EntityManager> transactionStarted = em -> { };
+
     /** Service with the default DAO, the fines/reservations hooks and the system clock. */
     public BorrowService() {
         this(new BorrowRecordDao(), new LibraryPolicyHooks(), Clock.systemDefaultZone());
@@ -44,6 +52,11 @@ public class BorrowService {
         this.dao = dao;
         this.hooks = hooks;
         this.clock = clock;
+    }
+
+    /** Test seam, see {@link #transactionStarted}. Package-private: only tests in this package use it. */
+    void onTransactionStarted(Consumer<EntityManager> listener) {
+        this.transactionStarted = listener;
     }
 
     /** Current date from the injected clock. */
@@ -352,6 +365,7 @@ public class BorrowService {
         EntityManager em = JPAUtil.createEntityManager();
         try {
             em.getTransaction().begin();
+            transactionStarted.accept(em);
             List<String> errors = work.apply(em);
             if (errors.isEmpty()) {
                 em.getTransaction().commit();
