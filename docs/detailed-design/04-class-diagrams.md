@@ -139,8 +139,9 @@ classDiagram
         <<interface>>
         hasUnpaidFines(Integer userId) boolean
         isReservedForAnotherMember(Long bookId, Integer userId) boolean
-        onLateReturn(BorrowRecord loan, long daysLate)
-        onBookReturned(Long bookId)
+        onLateReturn(EntityManager em, BorrowRecord loan, long daysLate)
+        onBookReturned(EntityManager em, Long bookId)
+        onBorrowed(EntityManager em, Long bookId, Integer userId)
     }
     class LibraryPolicyHooks {
         uses FineService and ReservationService

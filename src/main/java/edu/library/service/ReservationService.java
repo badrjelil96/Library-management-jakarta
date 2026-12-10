@@ -93,10 +93,16 @@ public class ReservationService {
     public void onBookReturned(Long bookId) {
         if (bookId == null) return;
         Tx.run(em -> {
-            Book book = em.find(Book.class, bookId, LockModeType.PESSIMISTIC_WRITE);
-            if (book != null) promoteWaiting(em, book);
+            onBookReturned(em, bookId);
             return new ArrayList<>();
         });
+    }
+
+    /** Same, inside the caller's transaction (the return), which may already hold the book lock. */
+    public void onBookReturned(EntityManager em, Long bookId) {
+        if (bookId == null) return;
+        Book book = em.find(Book.class, bookId, LockModeType.PESSIMISTIC_WRITE);
+        if (book != null) promoteWaiting(em, book);
     }
 
     /** BR-09 / RN-04: a free copy is kept for another member. */
@@ -125,13 +131,10 @@ public class ReservationService {
         return !ready.isEmpty() || dao.findNextWaiting(em, bookId) != null;
     }
 
-    /** Called after a successful loan: the member's reservation of this book is fulfilled. */
-    public void onBorrowed(Long bookId, Integer userId) {
-        Tx.run(em -> {
-            Reservation r = dao.findOpenByUserAndBook(em, userId, bookId);
-            if (r != null) r.setStatus(ReservationStatus.FULFILLED);
-            return new ArrayList<>();
-        });
+    /** Inside the borrow transaction: the member's reservation of this book is fulfilled. */
+    public void onBorrowed(EntityManager em, Long bookId, Integer userId) {
+        Reservation r = dao.findOpenByUserAndBook(em, userId, bookId);
+        if (r != null) r.setStatus(ReservationStatus.FULFILLED);
     }
 
     /** RS-03: READY reservations not used in time expire; their copy goes to the next member. */

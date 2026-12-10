@@ -3,7 +3,6 @@ package edu.library.service;
 import edu.library.dao.FineDao;
 import edu.library.model.BorrowRecord;
 import edu.library.model.Fine;
-import edu.library.model.User;
 import jakarta.persistence.EntityManager;
 import edu.library.util.Tx;
 import jakarta.persistence.LockModeType;
@@ -25,19 +24,16 @@ public class FineService {
         return FINE_PER_DAY.multiply(BigDecimal.valueOf(Math.max(0, daysLate)));
     }
 
-    /** RT-03 / FR-21: creates the fine of a late loan (only once per loan). */
-    public void createForLateLoan(BorrowRecord loan, long daysLate) {
+    /**
+     * RT-03 / FR-21: creates the fine of a late loan (only once per loan), inside the caller's
+     * transaction. The caller (the return) already holds the member lock, so a borrow that is
+     * checking this member's fines waits for the return, then sees the fine.
+     */
+    public void createForLateLoan(EntityManager em, BorrowRecord loan, long daysLate) {
         if (loan == null || daysLate <= 0) return;
-        Tx.run(em -> {
-            // Lock the member first (same order as borrow/renew): a borrow that is checking this
-            // member's fines waits for this fine, then sees it.
-            em.find(User.class, loan.getUser().getId(), LockModeType.PESSIMISTIC_WRITE);
-            BorrowRecord managed = em.find(BorrowRecord.class, loan.getId());
-            if (managed != null && !dao.existsForLoan(em, managed.getId())) {
-                em.persist(new Fine(managed.getUser(), managed, (int) daysLate, amountFor(daysLate), LocalDate.now()));
-            }
-            return new ArrayList<>();
-        });
+        if (!dao.existsForLoan(em, loan.getId())) {
+            em.persist(new Fine(loan.getUser(), loan, (int) daysLate, amountFor(daysLate), LocalDate.now()));
+        }
     }
 
     public boolean hasUnpaidFines(Integer userId) { return userId != null && dao.hasUnpaid(userId); }

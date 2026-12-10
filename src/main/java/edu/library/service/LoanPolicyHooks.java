@@ -22,11 +22,18 @@ public interface LoanPolicyHooks {
     /** BR-09 / RN-04: the book is reserved (and notified) for a different member. */
     boolean isReservedForAnotherMember(Long bookId, Integer userId);
 
-    /** RT-03: called after a late return so a fine can be created. */
-    void onLateReturn(BorrowRecord loan, long daysLate);
+    /**
+     * RT-03: a late return creates the fine. Called inside the return transaction, which holds
+     * the member, loan and book locks: the fine is committed with the return, or not at all.
+     */
+    void onLateReturn(EntityManager em, BorrowRecord loan, long daysLate);
 
-    /** RT-04: called after any return so the next reservation can be notified. */
-    void onBookReturned(Long bookId);
+    /**
+     * RT-04: a copy came back; the next reservation is set READY and the copy is kept for it.
+     * Called inside the return transaction (book row locked), so no other member can take the
+     * copy between the return and the promotion.
+     */
+    void onBookReturned(EntityManager em, Long bookId);
 
     /**
      * Same check, run with the caller's EntityManager inside its transaction, after the member
@@ -39,6 +46,6 @@ public interface LoanPolicyHooks {
         return isReservedForAnotherMember(bookId, userId);
     }
 
-    /** Called after a successful loan, so the member's reservation of the book is closed. */
-    default void onBorrowed(Long bookId, Integer userId) { }
+    /** Inside the borrow transaction: the member's reservation of the book is fulfilled. */
+    void onBorrowed(EntityManager em, Long bookId, Integer userId);
 }

@@ -83,10 +83,10 @@ Common conventions:
 ### M3.2 Return a book (Librarian)
 | | |
 |---|---|
-| Who | LIBRARIAN |
+| Who | LIBRARIAN, ADMIN |
 | Inputs | `loanId` (chosen from the member's active loans) |
 | Checks | Loan exists and `status` is ACTIVE or OVERDUE |
-| Result | **In one transaction:** `return_date = today` · `status = RETURNED` (on time) or `RETURNED_LATE` · `books.available_copies + 1` · if late → call **M4.1 Create fine** · if the book has a waiting reservation → call **M4.4 Notify** |
+| Result | **In one transaction** (locks: member, loan, book): `return_date = today` · `status = RETURNED` (on time) or `RETURNED_LATE` · `books.available_copies + 1` · if late → **M4.1 Create fine** · if the book has a waiting reservation → **M4.4** sets it READY and keeps the copy. Everything is committed together or not at all |
 | Errors | "Loan already returned" |
 
 ### M3.3 Renew a loan

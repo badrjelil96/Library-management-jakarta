@@ -1,9 +1,8 @@
-# Detailed Design – Pages and Navigation (DRAFT v0.1)
+# Detailed Design – Pages and Navigation (v1.0)
 
 > Owner: Member 3 – Aymane Aoulass (Detailed Designer)
-> Status: **Draft** – page sketches for review by the team.
-> Each page lists its URL (Servlet mapping), the JSP that renders it, who can
-> open it, and the module that owns it.
+> Status: **v1.0** – matches the pages of the integrated website. Each page lists its URL
+> (servlet mapping), the JSP that renders it, who can open it, and the module that owns it.
 
 ---
 
@@ -11,30 +10,38 @@
 
 ```mermaid
 flowchart TD
-    Login["Login /login"] -->|student / teacher| Home["Member dashboard /home"]
-    Login -->|librarian| Admin["Librarian dashboard /admin"]
-    Register["Register /register"] --> Login
+    Setup["First start /setup"] --> Login
+    Register["Register /register"] -->|account created| Login["Login /login"]
+    Login --> Dash["Dashboard /dashboard"]
 
-    Home --> Catalog["Book catalog /books"]
-    Catalog --> Detail["Book details /books?action=view"]
+    Dash --> Catalog["Catalogue /catalog"]
+    Dash --> Books["Book list /books"]
+    Catalog -->|book window| Detail["Book details /books?action=view"]
+    Books --> Detail
     Detail -->|copy available| Borrow["Confirm borrow /loans/borrow"]
-    Detail -->|no copy| Reserve["Reserve /reservations/new"]
-    Home --> MyLoans["My loans /loans/my"]
-    MyLoans -->|renew| Renew["/loans/renew"]
-    Home --> History["Borrow history /loans/history"]
-    Home --> MyFines["My fines /fines/my"]
+    Detail -->|no copy| Reserve["Reserve (POST /reservations)"]
+    Borrow --> MyLoans["My loans /loans/my"]
+    MyLoans -->|renew| Renew["POST /loans/renew"]
+    Dash --> History["History /loans/history"]
+    Dash --> MyRes["My reservations /reservations"]
+    Dash --> MyFines["My fines /fines"]
+    Dash --> Profile["Profile /profile"]
 
-    Admin --> ManageBooks["Manage books /admin/books"]
-    Admin --> ManageMembers["Manage members /admin/members"]
-    Admin --> Returns["Record a return /admin/returns"]
-    Admin --> Overdue["Overdue loans /admin/loans/overdue"]
-    Admin --> Fines["Fines /admin/fines"]
-    Admin --> Reports["Reports /admin/reports"]
+    Dash -->|staff| Returns["Returns /admin/returns"]
+    Dash -->|staff| Manage["Manage books /books (add, edit, delete)"]
+    Dash -->|staff| Fines["Fines /admin/fines"]
+    Dash -->|staff| Res["Reservations /admin/reservations"]
+    Dash -->|staff| Reports["Reports /admin/reports"]
+    Dash -->|admin| Users["Users /admin/users"]
 ```
 
-Every page shows a top menu with the user's name, role and a **Logout** link.
-Pages under `/admin/*` are only accessible to the Librarian role; other pages
-require a logged-in user (checked by an authentication filter).
+Every page after login shows the same layout: a side menu built from the role (members see
+their library, staff see the staff pages, the admin also sees Users), a search box, the date,
+a command palette (Ctrl+K), the light/dark switch, the user's name and role, and **Log out**.
+On a small screen (800 px or less) the side menu opens with the ☰ button.
+
+Access is checked on the server by `AuthFilter` (login, `/admin/*` for staff, `/admin/users`
+for the admin) and by each servlet; the menu only hides what a role cannot use.
 
 ---
 
@@ -42,98 +49,116 @@ require a logged-in user (checked by an authentication filter).
 
 | # | Page | URL | JSP | Who | Module (owner) |
 |---|---|---|---|---|---|
-| P1 | Login | `/login` | `login.jsp` | Everyone | Members (M1) |
-| P2 | Register | `/register` | `register.jsp` | Everyone | Members (M1) |
-| P3 | Member dashboard | `/home` | `home.jsp` | Student, Teacher | Members (M1) |
-| P4 | Book catalog | `/books` | `books/list.jsp` | All logged in | Books (M2) |
-| P5 | Book details | `/books?action=view&id=` | `books/details.jsp` | All logged in | Books (M2) |
-| P6 | Confirm borrow | `/loans/borrow` | `loans/borrow.jsp` | Student, Teacher | **Borrowing (M3)** |
-| P7 | My loans | `/loans/my` | `loans/my-loans.jsp` | Student, Teacher | **Borrowing (M3)** |
-| P8 | Borrow history | `/loans/history` | `loans/history.jsp` | Student, Teacher | **Borrowing (M3)** |
-| P9 | Record a return | `/admin/returns` | `loans/returns.jsp` | Librarian | **Borrowing (M3)** |
-| P10 | Reserve a book | `/reservations/new` | `reservations/new.jsp` | Student, Teacher | Reservations (M4) |
-| P11 | My fines | `/fines/my` | `fines/my-fines.jsp` | Student, Teacher | Fines (M4) |
-| P12 | Librarian dashboard | `/admin` | `admin/dashboard.jsp` | Librarian | Members (M1) |
-| P13 | Manage books | `/admin/books` | `admin/books.jsp` | Librarian | Books (M2) |
-| P14 | Manage members | `/admin/members` | `admin/members.jsp` | Librarian | Members (M1) |
-| P15 | Fines | `/admin/fines` | `admin/fines.jsp` | Librarian | Fines (M4) |
-| P16 | Reports | `/admin/reports` | `admin/reports.jsp` | Librarian | Reports (M5) |
-| P17 | Overdue loans | `/admin/loans/overdue` | `admin/overdue.jsp` | Librarian | Reports (M5) |
+| P1 | Login | `/login` | `login.jsp` | Everyone | Users (M1) |
+| P2 | Register | `/register` | `WEB-INF/views/register.jsp` | Visitors | Users (M1) |
+| P3 | First start | `/setup` | `setup.jsp` | Only while no admin password exists, then 404 | Users (M1) |
+| P4 | Dashboard | `/dashboard` | `dashboard.jsp` | All logged in | Users (M1) |
+| P5 | Profile | `/profile` | `profile.jsp` | All logged in | Users (M1) |
+| P6 | Log out | `/logout` (GET asks, POST logs out) | `logout.jsp` | All logged in | Users (M1) |
+| P7 | User management | `/admin/users` | `users.jsp` | Admin | Users (M1) |
+| P8 | Catalogue | `/catalog` (+ `/api/books`, `/api/suggest`) | `catalog.jsp` | All logged in | Books (M2) |
+| P9 | Book list | `/books` | `books/list.jsp` | All logged in (staff: actions) | Books (M2) |
+| P10 | Book details | `/books?action=view&id=` | `books/details.jsp` | All logged in | Books (M2) |
+| P11 | Add / edit book | `/books?action=new`, `?action=edit&id=` | `books/form.jsp` | Librarian, Admin | Books (M2) |
+| P12 | Confirm borrow | `/loans/borrow` | `loans/borrow.jsp` | Student, Teacher | Borrowing (M3) |
+| P13 | My loans | `/loans/my` | `loans/my-loans.jsp` | Student, Teacher | Borrowing (M3) |
+| P14 | Borrow history | `/loans/history` | `loans/history.jsp` | Student, Teacher | Borrowing (M3) |
+| P15 | Record a return | `/admin/returns` | `loans/returns.jsp` | Librarian, Admin | Borrowing (M3) |
+| P16 | My fines | `/fines` | `fines/my-fines.jsp` | Student, Teacher | Fines (M4) |
+| P17 | Fines (staff) | `/admin/fines` | `fines/admin.jsp` | Librarian, Admin | Fines (M4) |
+| P18 | My reservations | `/reservations` | `reservations/my-reservations.jsp` | Student, Teacher | Reservations (M4) |
+| P19 | Reservations (staff) | `/admin/reservations` | `reservations/admin.jsp` | Librarian, Admin | Reservations (M4) |
+| P20 | Reports | `/admin/reports` | `reports/reports.jsp` | Librarian, Admin | Reports (M5) |
+| P21 | CSV export | `/admin/export` | – (file `books.csv`) | Librarian, Admin | Books (M2) |
+| P22 | Error page | any 403 / 404 / 500 | `error.jsp` | – | shared |
+
+All JSPs except `login.jsp` live in `WEB-INF/views/`, so they can only be reached through
+their servlet. The old addresses `/index.jsp` and `/dashboard.jsp` only redirect to `/dashboard`.
 
 ---
 
-## 3. Sketches of the Borrow & Return pages (Member 3)
+## 3. What each role sees on the dashboard
 
-### P5 → P6 Book details and Confirm borrow
+| Role | Counters | Alerts | Quick actions |
+|---|---|---|---|
+| Student, Teacher | book titles, copies, borrowed now, usage gauge, books by category, most borrowed now, new arrivals | reserved book kept for you (with *Borrow it now*), loan due today / tomorrow / in 2 days, late loan with the fine per day, unpaid fines | Catalogue, Borrow, My loans, History, Reservations |
+| Librarian, Admin | the same + number of members | – | Catalogue, Returns, Fines, Reports (+ Users for the admin) |
+
+---
+
+## 4. Borrow & Return pages (Member 3)
+
+### P10 → P12 Book details and Confirm borrow
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ Library System        Catalog | My loans | Fines   Ayman ▾   │
+│ ☰  Book details                         🔎 Search books…  🌓 │
 ├──────────────────────────────────────────────────────────────┤
 │  Clean Code                                                  │
-│  Author: Robert C. Martin     ISBN: 978-0132350884           │
-│  Category: Software engineering                              │
-│  Copies: 2 available / 5 total                               │
+│  Author: Robert C. Martin     ISBN: 9780132350884            │
+│  Category: Programming                                       │
+│  Total copies 3 · Available 2 · Borrowed 1                   │
 │                                                              │
-│  [ Borrow this book ]        (or [ Reserve ] if 0 available) │
+│  [← Back to list]  [Borrow this book]                        │
+│                    (or [No copy available – Reserve])        │
 └──────────────────────────────────────────────────────────────┘
             │ click Borrow
             ▼
 ┌──────────────────────────────────────────────────────────────┐
 │  Confirm borrowing                                           │
 │  Book:      Clean Code                                       │
-│  Borrowed:  23/11/2026                                       │
-│  Due date:  07/12/2026  (14 days)                            │
-│  You have 1 of 3 books borrowed.                             │
+│  Due date:  24/12/2026  (14 days)                            │
+│  Your loans: 1 of 3 books borrowed                           │
 │                                                              │
 │  [ Confirm ]   [ Cancel ]                                    │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Errors shown on this page** (from the business rules): no copy available
-(BR-01), limit reached (BR-02), unpaid fines (BR-04), overdue loan (BR-05),
-already borrowed this book (BR-07).
+**Errors shown on this page** (from the business rules): no copy available (BR-01), limit
+reached (BR-02), unpaid fines (BR-04), overdue loan (BR-05), account disabled (BR-06), already
+borrowed this book (BR-07), copy kept for another member (BR-09).
 
-### P7 My loans
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│  My loans                                                    │
-├───────────────┬────────────┬────────────┬─────────┬──────────┤
-│ Book          │ Borrowed   │ Due date   │ Status  │ Action   │
-├───────────────┼────────────┼────────────┼─────────┼──────────┤
-│ Clean Code    │ 23/11/2026 │ 07/12/2026 │ ACTIVE  │ [Renew]  │
-│ Java in Depth │ 01/11/2026 │ 15/11/2026 │ OVERDUE │ –        │
-└───────────────┴────────────┴────────────┴─────────┴──────────┘
-  Overdue loans are shown in red. Renew is hidden when renewal is
-  not allowed (RN-02, RN-04).
-```
-
-### P8 Borrow history
-
-Same table as P7, but lists all **returned** loans with the return date and
-the days late. The fine amount is added with Member 4's module.
-
-### P9 Record a return (Librarian)
+### P13 My loans
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│  Record a return                                             │
-│  Search member: [ username or name      ] [Search]           │
-├───────────────┬───────────┬────────────┬─────────┬───────────┤
-│ Book          │ Member    │ Due date   │ Late    │ Action    │
-├───────────────┼───────────┼────────────┼─────────┼───────────┤
-│ Java in Depth │ ayman     │ 15/11/2026 │ 8 days  │ [Return]  │
-└───────────────┴───────────┴────────────┴─────────┴───────────┘
-  After [Return]: "Book returned, late by 8 day(s)." Member 4's
-  module then creates the fine. The book's available copies go up by 1.
+┌──────────────────────────────────────────────────────────────────────┐
+│  1 of 3 books borrowed.                                              │
+├───────────────┬────────────┬────────────┬─────────┬──────┬───────────┤
+│ Book          │ Borrowed   │ Due date   │ Status  │ Ren. │ Action    │
+├───────────────┼────────────┼────────────┼─────────┼──────┼───────────┤
+│ Clean Code    │ 10/12/2026 │ 24/12/2026 │ ACTIVE  │ 0    │ [Renew]   │
+│ Java in Depth │ 01/11/2026 │ 15/11/2026 │ OVERDUE │ 0    │ –         │
+└───────────────┴────────────┴────────────┴─────────┴──────┴───────────┘
+  Overdue loans are shown in red with the days late. Renew is shown only
+  when renewal is allowed (RN-02, RN-04).
+```
+
+### P14 Borrow history
+
+Same table as P13 for the **returned** loans, with the return date, the days late and the
+status RETURNED or RETURNED_LATE.
+
+### P15 Record a return (Librarian, Admin)
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│  Search member: [ username or name      ] [Search]               │
+├───────────────┬───────────┬────────────┬────────────┬────────────┤
+│ Book          │ Member    │ Borrowed   │ Due date   │ Action     │
+├───────────────┼───────────┼────────────┼────────────┼────────────┤
+│ Java in Depth │ ayman     │ 01/11/2026 │ 15/11/2026 │ [Return]   │
+└───────────────┴───────────┴────────────┴────────────┴────────────┘
+  After [Return]: "Book returned, late by 8 day(s). Fine: 80.00 RMB." The
+  fine is created and the next reservation becomes READY in the same
+  transaction; the book's available copies go up by 1.
 ```
 
 ---
 
-## 4. Next steps
+## 5. Messages
 
-1. Team reviews the page list and the URLs (each owner checks their pages).
-2. Once the database (Member 1) is pushed, the class diagrams and sequence
-   diagrams (login, borrow, return, pay fine) are added in
-   `03-class-diagrams.md` and `04-sequence-diagrams.md`.
+- Success messages are shown in a green box, refusals in a red box, reminders in a yellow
+  box, at the top of the page.
+- After a POST the servlet redirects (Post/Redirect/Get), so reloading the page never sends
+  the form twice; the message is carried in the session once.
+- Every form of a logged-in user carries the CSRF token; a form without it is refused (403).

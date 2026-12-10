@@ -354,6 +354,55 @@ class BorrowPolicyRaceTest {
         }
     }
 
+    // ================================================================== return: one transaction (NFR-06)
+
+    /** If the fine of a late return cannot be written, the return itself must not be written. */
+    @Test
+    void returnIsRolledBackWhenTheFineCannotBeCreated() {
+        Long loanId = openLoan();
+        makeLate(loanId, 3);
+        BorrowService service = serviceWith(new LibraryPolicyHooks() {
+            @Override
+            public void onLateReturn(EntityManager em, BorrowRecord loan, long daysLate) {
+                throw new IllegalStateException("fine could not be written");
+            }
+        });
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> service.returnLoan(loanId));
+        assertEquals(1, openLoans(), "the loan must still be open");
+        assertEquals(0, availableCopies(), "the copy must not come back");
+        assertEquals(0, fines(), "no fine");
+    }
+
+    /**
+     * The fine and the READY reservation are written before the return commits: when the hook
+     * runs, another connection must still see the loan open. Before the fix they were written
+     * after the commit, leaving a moment where the copy was free and kept for nobody.
+     */
+    @Test
+    void lateReturnWritesFineAndKeptCopyInTheSameTransaction() {
+        Long loanId = openLoan();
+        makeLate(loanId, 3);
+        addReservation(other, ReservationStatus.WAITING, false);
+        long[] committedOpenLoansDuringHook = {-1};
+        BorrowService service = serviceWith(new LibraryPolicyHooks() {
+            @Override
+            public void onBookReturned(EntityManager em, Long bookId) {
+                committedOpenLoansDuringHook[0] = openLoans();     // read by another connection
+                super.onBookReturned(em, bookId);
+            }
+        });
+        assertEquals(List.of(), service.returnLoan(loanId));
+        assertEquals(1, committedOpenLoansDuringHook[0], "the hook ran inside the return transaction");
+        assertEquals(0, openLoans());
+        assertEquals(1, fines(), "fine of the late return");
+        assertEquals(1, availableCopies(), "the copy is back ...");
+        assertTrue(new ReservationService().isReservedForAnotherMember(book.getId(), member.getId()),
+                "... and kept for the member who reserved it");
+        assertEquals(List.of("This copy is reserved for another member."),
+                new BorrowService().checkCanBorrow(member, book.getId()).stream()
+                        .filter(e -> e.contains("reserved")).toList());
+    }
+
     // ================================================================== helpers
 
     private BorrowService serviceWith(LoanPolicyHooks hooks) {
@@ -416,6 +465,21 @@ class BorrowPolicyRaceTest {
             return new ArrayList<>();
         });
         return id[0];
+    }
+
+    private void makeLate(Long loanId, int days) {
+        Tx.run(em -> {
+            BorrowRecord l = em.find(BorrowRecord.class, loanId);
+            l.setDueDate(LocalDate.now().minusDays(days));
+            return new ArrayList<>();
+        });
+    }
+
+    private long fines() {
+        try (EntityManager em = JPAUtil.createEntityManager()) {
+            return em.createQuery("SELECT COUNT(f) FROM Fine f WHERE f.user.id = :u", Long.class)
+                    .setParameter("u", member.getId()).getSingleResult();
+        }
     }
 
     private long openLoans() {

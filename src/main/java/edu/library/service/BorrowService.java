@@ -199,47 +199,49 @@ public class BorrowService {
             }
             book.setAvailableCopies(book.getAvailableCopies() - 1);                               // BR-08
             em.persist(new BorrowRecord(managedUser, book, today(), dueDateFor(managedUser)));
+            hooks.onBorrowed(em, bookId, uid);                                    // reservation FULFILLED
             return errs;
         });
-        if (result.isEmpty()) hooks.onBorrowed(bookId, user.getId());                           // reservation fulfilled
         return result;
     }
 
     // ------------------------------------------------------------------ return (M3.2)
 
-    /** Records the return of an open loan (librarian). */
+    /**
+     * Records the return of an open loan (librarian). One transaction: the loan is closed, the
+     * copy comes back, the fine of a late return is created and the next reservation is set READY
+     * (the copy is kept for it). If any of these fails, nothing is written (NFR-06).
+     */
     public List<String> returnLoan(Long loanId) {
-        BorrowRecord[] returned = new BorrowRecord[1];
-        List<String> errors = inTransaction(em -> {
+        return inTransaction(em -> {
             List<String> errs = new ArrayList<>();
-            BorrowRecord loan = loanId == null ? null : em.find(BorrowRecord.class, loanId, LockModeType.PESSIMISTIC_WRITE);
+            BorrowRecord loan = loanId == null ? null : em.find(BorrowRecord.class, loanId);
             if (loan == null) {
                 errs.add("Loan not found.");
                 return errs;
             }
+            // Shared lock order: member, then loan, then book. The member lock makes a borrow
+            // that is checking this member's fines wait for the new fine.
+            em.find(User.class, loan.getUser().getId(), LockModeType.PESSIMISTIC_WRITE);
+            em.refresh(loan, LockModeType.PESSIMISTIC_WRITE);
             if (!loan.isOpen()) {
                 errs.add("Loan already returned.");
                 return errs;
             }
-            // The loan query already loaded the book, maybe without a lock: re-read it under a lock,
-            // otherwise two returns at the same moment could overwrite each other's copy count.
+            // Re-read the book under a lock, otherwise two returns at the same moment could
+            // overwrite each other's copy count.
             Book book = loan.getBook();
             em.refresh(book, LockModeType.PESSIMISTIC_WRITE);
             LocalDate today = today();
             loan.setReturnDate(today);                                                            // RT-02
-            loan.setStatus(loan.daysLate(today) > 0 ? LoanStatus.RETURNED_LATE : LoanStatus.RETURNED);
+            long late = loan.daysLate(today);
+            loan.setStatus(late > 0 ? LoanStatus.RETURNED_LATE : LoanStatus.RETURNED);
             book.setAvailableCopies(Math.min(book.getTotalCopies(), book.getAvailableCopies() + 1));
-            returned[0] = loan;
+            em.flush();
+            if (late > 0) hooks.onLateReturn(em, loan, late);                                    // RT-03
+            hooks.onBookReturned(em, book.getId());                                              // RT-04
             return errs;
         });
-
-        if (errors.isEmpty()) {
-            BorrowRecord loan = returned[0];
-            long late = loan.daysLate(loan.getReturnDate());
-            if (late > 0) hooks.onLateReturn(loan, late);                                         // RT-03
-            hooks.onBookReturned(loan.getBook().getId());                                        // RT-04
-        }
-        return errors;
     }
 
     /** Days late of a loan that was just returned, for the confirmation message. */

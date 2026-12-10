@@ -26,11 +26,11 @@ public class LibraryPolicyHooks implements LoanPolicyHooks {
     }
 
     @Override
-    public void onLateReturn(BorrowRecord loan, long daysLate) { fines.createForLateLoan(loan, daysLate); }
+    public void onLateReturn(EntityManager em, BorrowRecord loan, long daysLate) { fines.createForLateLoan(em, loan, daysLate); }
 
     @Override
-    public void onBookReturned(Long bookId) { reservations.onBookReturned(bookId); }
+    public void onBookReturned(EntityManager em, Long bookId) { reservations.onBookReturned(em, bookId); }
 
     @Override
-    public void onBorrowed(Long bookId, Integer userId) { reservations.onBorrowed(bookId, userId); }
+    public void onBorrowed(EntityManager em, Long bookId, Integer userId) { reservations.onBorrowed(em, bookId, userId); }
 }
