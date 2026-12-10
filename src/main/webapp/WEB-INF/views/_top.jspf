@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="<%= ctx %>/assets/css/app.css">
 <script>
 window.CTX = "<%= ctx %>";
+window.STAFF = <%= staff %>;
 window.NAV = [
   {t:"Dashboard",i:"🏠",u:"<%= ctx %>/dashboard"},
   {t:"Catalogue",i:"🔎",u:"<%= ctx %>/catalog"}

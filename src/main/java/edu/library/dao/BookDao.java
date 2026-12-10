@@ -26,51 +26,6 @@ public class BookDao {
         }
     }
 
-    /** Saves the changes made to an existing book. */
-    public void update(Book book) {
-        EntityManager em = JPAUtil.createEntityManager();
-        try {
-            em.getTransaction().begin();
-            em.merge(book);
-            em.getTransaction().commit();
-        } catch (RuntimeException e) {
-            if (em.getTransaction().isActive()) em.getTransaction().rollback();
-            throw e;
-        } finally {
-            em.close();
-        }
-    }
-
-    /** Deletes the book with this id; does nothing if it does not exist. */
-    /** True if loans or reservations point to this book (it must then be kept for the history). */
-    public boolean hasHistory(Long id) {
-        EntityManager em = JPAUtil.createEntityManager();
-        try {
-            long loans = em.createQuery("SELECT COUNT(r) FROM BorrowRecord r WHERE r.book.id = :b", Long.class)
-                    .setParameter("b", id).getSingleResult();
-            long reservations = em.createQuery("SELECT COUNT(r) FROM Reservation r WHERE r.book.id = :b", Long.class)
-                    .setParameter("b", id).getSingleResult();
-            return loans + reservations > 0;
-        } finally {
-            em.close();
-        }
-    }
-
-    public void delete(Long id) {
-        EntityManager em = JPAUtil.createEntityManager();
-        try {
-            em.getTransaction().begin();
-            Book book = em.find(Book.class, id);
-            if (book != null) em.remove(book);
-            em.getTransaction().commit();
-        } catch (RuntimeException e) {
-            if (em.getTransaction().isActive()) em.getTransaction().rollback();
-            throw e;
-        } finally {
-            em.close();
-        }
-    }
-
     /** The book with this id, or null if there is none. */
     public Book findById(Long id) {
         if (id == null) return null;
@@ -114,11 +69,11 @@ public class BookDao {
             StringBuilder jpql = new StringBuilder("SELECT b FROM Book b WHERE 1=1");
             List<String[]> params = new ArrayList<>();
             if (notBlank(title)) {
-                jpql.append(" AND LOWER(b.title) LIKE :title");
+                jpql.append(" AND LOWER(b.title) LIKE :title ESCAPE '!'");
                 params.add(new String[]{"title", title});
             }
             if (notBlank(author)) {
-                jpql.append(" AND LOWER(b.author) LIKE :author");
+                jpql.append(" AND LOWER(b.author) LIKE :author ESCAPE '!'");
                 params.add(new String[]{"author", author});
             }
             if (notBlank(category)) {
@@ -130,7 +85,9 @@ public class BookDao {
             TypedQuery<Book> q = em.createQuery(jpql.toString(), Book.class);
             for (String[] p : params) {
                 String value = p[1].trim().toLowerCase();
-                q.setParameter(p[0], p[0].equals("category") ? value : "%" + value + "%");
+                // % and _ typed by the user are searched as text, not as wildcards
+                q.setParameter(p[0], p[0].equals("category") ? value
+                        : "%" + value.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
             }
             return q.getResultList();
         } finally {

@@ -21,7 +21,7 @@ public class ApiServlet extends HttpServlet {
         try (EntityManager em = JPAUtil.createEntityManager()) {
             String out = switch (path) {
                 case "/books" -> books(req, em);
-                case "/stats" -> stats(em);
+                case "/stats" -> stats(em, isStaff(req));
                 case "/suggest" -> suggest(req, em);
                 default -> null;
             };
@@ -90,8 +90,9 @@ public class ApiServlet extends HttpServlet {
     }
 
     @SuppressWarnings("unchecked")
-    private String stats(EntityManager em) {
-        long users = n(em.createNativeQuery("select count(*) from users").getSingleResult());
+    private String stats(EntityManager em, boolean staff) {
+        // The number of members is staff information (the dashboard shows it to staff only).
+        Long users = staff ? n(em.createNativeQuery("select count(*) from users").getSingleResult()) : null;
         Object[] b = (Object[]) em.createNativeQuery(
                 "select count(*), coalesce(sum(total_copies),0), "
                         + "coalesce(sum(total_copies - available_copies),0) from books").getSingleResult();
@@ -107,7 +108,8 @@ public class ApiServlet extends HttpServlet {
                 "select id, title, author, category from books order by id desc limit 6").getResultList();
 
         StringBuilder j = new StringBuilder("{");
-        j.append("\"users\":").append(users).append(",\"titles\":").append(titles)
+        if (users != null) j.append("\"users\":").append(users).append(',');
+        j.append("\"titles\":").append(titles)
                 .append(",\"copies\":").append(copies).append(",\"borrowed\":").append(borrowed)
                 .append(",\"pct\":").append(pct).append(",\"cats\":[");
         for (int i = 0; i < cats.size(); i++) {
@@ -176,6 +178,11 @@ public class ApiServlet extends HttpServlet {
 
     private static int num(String v) {
         try { return v == null ? 0 : Integer.parseInt(v.trim()); } catch (NumberFormatException e) { return 0; }
+    }
+
+    private static boolean isStaff(HttpServletRequest req) {
+        edu.library.model.User u = edu.library.util.CurrentUser.get(req);
+        return u != null && ("ADMIN".equals(u.getRole()) || "LIBRARIAN".equals(u.getRole()));
     }
 
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }

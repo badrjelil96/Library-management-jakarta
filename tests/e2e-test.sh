@@ -142,6 +142,11 @@ check "FR-27 monthly statistics" "$R" "Monthly borrowing"
 check "reports show paid fines" "$R" "50.00 RMB paid"
 
 echo "== Security and accounts"
+check "member stats API hides the member count" "$(get $T /api/stats)" '^{"titles"'
+check "staff stats API has the member count" "$(get $L /api/stats)" '^{"users":'
+check "too long book title refused with a message (no 500)" "$(post $L /books "action=save&title=$(printf 'x%.0s' $(seq 1 201))&author=A&isbn=LONG-1&category=Test&totalCopies=1")" "Title is too long"
+check "% in book search is text, not a wildcard" "$(get $T '/books?title=Clean%25Code' | grep -c 'Clean Code</b>')" "^0$"
+check "lockout after 5 wrong passwords" "$(for i in 1 2 3 4 5; do curl -s -o /dev/null "$B/login" --data 'username=nobody1&password=wrong-pass'; done; curl -s "$B/login" --data 'username=nobody1&password=wrong-pass')" "Too many attempts"
 check "CSRF: borrow without token refused (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $T "$B/loans/borrow" --data "bookId=1")" "403"
 check "CSRF: borrow with a wrong token refused (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $T "$B/loans/borrow" --data "csrf=forged&bookId=1")" "403"
 check "CSRF: book delete without token refused (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b $L "$B/books" --data "action=delete&id=1")" "403"

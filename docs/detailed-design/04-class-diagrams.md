@@ -1,10 +1,9 @@
-# Detailed Design – Class Diagrams (DRAFT v0.1)
+# Detailed Design – Class Diagrams (v1.0)
 
 > Owner: Member 3 – Aymane Aoulass (Detailed Designer)
-> Based on the code already in the repository: `User` (Member 1),
-> `Book`, `BookDAO`, `BookService`, `BookServlet`, `JPAUtil` (Member 2).
-> Classes marked *(planned)* do not exist yet; their owners may rename them,
-> but should keep the responsibilities.
+> Matches the code of the integrated website (all five modules). The first
+> draft marked the classes of modules not yet written as *(planned)*; they
+> all exist now.
 
 ## 1. Architecture and packages
 
@@ -73,18 +72,18 @@ classDiagram
         RETURNED_LATE
     }
     class Fine {
-        <<planned>>
         Long id
+        int daysLate
         BigDecimal amount
         boolean paid
         LocalDate createdAt
         LocalDate paidAt
     }
     class Reservation {
-        <<planned>>
         Long id
         ReservationStatus status
-        LocalDate createdAt
+        LocalDateTime createdAt
+        LocalDate notifiedAt
         LocalDate expiresAt
     }
 
@@ -143,8 +142,8 @@ classDiagram
         onLateReturn(BorrowRecord loan, long daysLate)
         onBookReturned(Long bookId)
     }
-    class NoOpLoanPolicyHooks {
-        default until Member 4 is merged
+    class LibraryPolicyHooks {
+        uses FineService and ReservationService
     }
     class CurrentUser {
         <<util>>
@@ -158,31 +157,34 @@ classDiagram
     ReturnServlet --> CurrentUser
     BorrowService --> BorrowRecordDao
     BorrowService --> LoanPolicyHooks
-    NoOpLoanPolicyHooks ..|> LoanPolicyHooks
+    LibraryPolicyHooks ..|> LoanPolicyHooks
     BorrowRecordDao --> JPAUtil
     BorrowService --> JPAUtil : one transaction per borrow/return
 ```
 
 **Why `LoanPolicyHooks`?** Borrowing depends on fines and reservations
-(Member 4), but Member 4's module is not written yet. `BorrowService` only
-talks to this interface. Today it uses `NoOpLoanPolicyHooks` (no fines, no
-reservations). When Member 4 is ready, they provide a class that implements
-the interface with `FineService` and `ReservationService`, and nothing in the
-borrowing code changes.
+(Member 4). `BorrowService` only talks to this interface, so the two modules
+were written separately. `LibraryPolicyHooks` implements it with `FineService`
+and `ReservationService`. The checks also have versions that take the
+`EntityManager` of the borrow transaction, so they run again inside it, after
+the member and book rows are locked. (The first version used a "no fines, no
+reservations" placeholder until Member 4 was merged; it has been removed.)
 
 ## 4. Other modules (summary)
 
 | Module | Servlet | Service | DAO | Entity |
 |---|---|---|---|---|
-| Members & login (M1) | `LoginServlet`, `LogoutServlet`, `SetupServlet`; `MemberServlet` *(planned)* | `UserService` *(planned)* | `UserDao` | `User` |
-| Books (M2) | `BookServlet` | `BookService` | `BookDAO` | `Book` |
+| Members & login (M1) | `LoginServlet`, `LogoutServlet`, `RegisterServlet`, `AdminUsersServlet`, `SetupServlet`, `ProfileServlet` | `UserService` (first-run setup) | `UserDao` | `User` |
+| Books (M2) | `BookServlet`, `CatalogServlet`, `ApiServlet`, `ExportServlet` | `BookService` (edit and delete lock the book row) | `BookDao` | `Book` |
 | Borrowing (M3) | `LoanServlet`, `ReturnServlet` | `BorrowService` | `BorrowRecordDao` | `BorrowRecord` |
-| Fines & reservations (M4) | `FineServlet`, `ReservationServlet` *(planned)* | `FineService`, `ReservationService` *(planned)* | `FineDao`, `ReservationDao` *(planned)* | `Fine`, `Reservation` *(planned)* |
-| Reports (M5) | `ReportServlet` *(planned)* | `ReportService` *(planned)* | read-only queries | – |
+| Fines & reservations (M4) | `FineServlet`, `ReservationServlet` | `FineService`, `ReservationService` | `FineDao`, `ReservationDao` | `Fine`, `Reservation` |
+| Reports (M5) | `ReportServlet` | – | `ReportDao` (read-only queries) | – |
 
 Shared: `JPAUtil` (one `EntityManagerFactory`), `CurrentUser` (who is logged
 in; Member 1's login stores the `User` in the session attribute
-`currentUser`), and an authentication filter for `/admin/*` *(planned, M1)*.
+`currentUser`), `Tx` (one transaction, rolled back when there are errors), and
+`AuthFilter`: login required, `/admin/*` for staff, `/admin/users` for the admin,
+and a CSRF token on every form sent by a logged-in user.
 
 ## 5. Points to align with the team
 
