@@ -14,12 +14,12 @@ rows are results of earlier runs, kept for reference.
 
 | Suite | Commit tested | Date | Result | Status |
 |---|---|---|---|---|
-| JUnit `BorrowPolicyRaceTest` (14 tests, `mvn package` with the test DB, lock tables readable) | `98a0485` | 10/12/2026 | **14 / 14 passed**, 0 skipped (and 5 more runs, all passed) | run at this commit |
-| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `98a0485` | 10/12/2026 | **83 / 83 passed**, no exception in the Tomcat log | run at this commit |
+| JUnit `BorrowPolicyRaceTest` (14 tests, `mvn package` with the test DB, lock tables readable) | `1f081ef` | 10/12/2026 | **14 / 14 passed**, 0 skipped (and 5 more runs, all passed) | run at this commit |
+| End-to-end `tests/e2e-test.sh` (fresh DB, WAR built from that commit) | `1f081ef` | 10/12/2026 | **83 / 83 passed**, no exception in the Tomcat log | run at this commit |
 | Concurrency script (section 3) | `c93bd92` | 08/12/2026 | 25 / 25 passed | earlier run; **not re-run** since, and the script is not in the repository |
 | Browser check of all pages, desktop and mobile width | `c93bd92` | 08/12/2026 | no problem found | earlier run, manual |
 
-Commits after `98a0485` change only this report.
+Commits after `1f081ef` change only this report.
 
 ## 1. How the tests are run
 
@@ -174,9 +174,10 @@ Without the row locks in `BorrowService`, 7 of these 25 checks failed (copies lo
 `DB_USER=… DB_PASSWORD=… mvn test`. The class is skipped when either variable is missing
 (JPAUtil needs both). It creates its own users and book and deletes them afterwards.
 
-The same 14 tests (version of `98a0485`) were also run with the main code of earlier commits,
-to check that each test catches the bug it was written for. The main code of `98a0485` is the
-same as `02ccb0b`; only the tests changed.
+Comparison with earlier commits: the 14 tests in the version of `98a0485` were run with the main
+code of earlier commits, to check that each test catches the bug it was written for. The
+current version (`1f081ef`) cannot be run on those commits, because it uses a test seam that
+`BorrowService` only has since `1f081ef`. The bugs these tests target are unchanged.
 
 | Test | What it simulates | `c93bd92` | `8e6c643` | `98a0485` |
 |---|---|---|---|---|
@@ -195,36 +196,55 @@ What these tests establish, and what they do not:
   starts, so they show that the check inside the transaction is made and sees committed data.
   They say nothing about locks.
 - The 4 **overlap** tests run two transactions at the same time:
-  1. Transaction A takes the lock the real code takes: the member row for a fine, the book row
-     for a promoted reservation, or the member and book rows for a new reservation. It writes the
-     row and does not commit.
-  2. The borrow or renewal request starts in a worker thread. Its first check cannot see the
-     uncommitted row.
-  3. The test reads `performance_schema.data_lock_waits` and `data_locks` until MySQL reports a lock
-     request **blocked by A's thread**. It asserts that the requested lock is on the expected table
-     (`users` for a fine, `books` for a reservation).
-  4. Only then does A commit. The request must return the refusal message, and no loan, copy or
-     renewal may change.
+  1. Transaction A (the writer) records its own `PS_CURRENT_THREAD_ID()`, then takes the lock the
+     real code takes: the member row for a fine, the book row for a promoted reservation, or the
+     member and book rows for a new reservation. It writes the row and does not commit.
+  2. The borrow or renewal request runs on a `BorrowService` in a worker thread. A package-private
+     test seam of `BorrowService` (called right after its transaction begins, before any lock or
+     table read; a no-op in the application) records `PS_CURRENT_THREAD_ID()` of **the worker's
+     own transaction**. The request's first check cannot see the uncommitted row.
+  3. The test reads `performance_schema.data_lock_waits` joined with `data_locks`. It accepts a row
+     only if `REQUESTING_THREAD_ID` is the worker's thread **and** `BLOCKING_THREAD_ID` is the
+     writer's thread. It then asserts that the requested lock is on the expected table (`users`
+     for a fine, `books` for a reservation).
+  4. Only then does the writer commit. The request must return the refusal message, and no loan,
+     copy or renewal may change.
 
-  The test fails if the request finishes without being blocked, if it is blocked on another table,
-  or if MySQL reports no wait within 20 s. No sleep and no elapsed-time threshold is used.
-  So these tests verify, through MySQL's own lock instrumentation, that the request was blocked by
-  the conflicting transaction. They also verify that after the wait it sees the committed row and
-  refuses.
-- The tests do not check which row inside the table was waited on, or which exact statement of
-  the request was waiting. They check that it was blocked by A on the expected table.
-- Requirement for the overlap tests: the DB user needs `SELECT` on
-  `performance_schema.data_lock_waits` and `performance_schema.data_locks`. Without it the 4 tests
-  are **skipped** (not passed), with that message in the Surefire report. The run above had the
-  grant: 0 skipped. The skip was also checked by removing the grant: 4 skipped, build succeeds.
-- Mutation check: with the member lock removed from `borrow` (test copy only, not committed), both
-  borrow overlap tests fail. One fails with "waited on a lock of the wrong table" (it waited on
-  `books`). The other fails because the borrow went through: the transaction read its snapshot
-  before taking the book lock and missed the new reservation.
-- Cleanup, also on failure: A is rolled back if still open, the worker thread is awaited (MySQL's
-  lock wait timeout is the last resort), and both EntityManagers are closed. If a worker were still
-  running, its test rows are kept rather than deleted under it. After the runs, including the
-  failing ones above, no test rows and no open InnoDB transactions were left.
+  The test fails if the worker finishes without being blocked by the writer, if it is blocked on
+  another table, or if MySQL reports no such wait within 20 s. No sleep and no elapsed-time
+  threshold is used. So these tests verify, from MySQL's own lock instrumentation, that **the
+  worker's borrow or renewal transaction** was blocked by **the writer's transaction**. They also
+  verify that after the wait it sees the committed row and refuses.
+- The tests do not check which row inside the table was waited on, or which statement of the
+  worker's transaction was waiting. They check the thread pair and the table.
+- Skip rules: the 4 overlap tests are skipped (not passed) only when the lock instrumentation is
+  unavailable:
+  - MySQL error 1142, 1227 or 1044 (no privilege; needs `SELECT` on
+    `performance_schema.data_lock_waits` and `performance_schema.data_locks`),
+  - error 1146 (lock tables missing, MySQL before 8.0),
+  - error 1305 (`PS_CURRENT_THREAD_ID()` missing, MySQL before 8.0.16),
+  - `performance_schema` OFF.
+
+  The reason and MySQL's message appear in the Surefire report. Any other error is rethrown and
+  fails the test.
+- Checks made at `1f081ef`:
+  - With the grant: 0 skipped.
+  - Grant removed: the 4 overlap tests were skipped with the privilege message, and the build
+    succeeded.
+  - Wrong DB password: 14 errors, 0 skipped (it is not mistaken for a missing grant).
+- Mutation checks, on test copies only, not committed:
+  - Member lock removed from `borrow`: both borrow overlap tests fail. One fails with "waited on a
+    lock of the wrong table" (it waited on `books`). The other fails because the borrow went
+    through: the transaction read its snapshot before taking the book lock and missed the new
+    reservation.
+  - Wrong worker id recorded (real id + 100000): all 4 overlap tests fail with "no wait of worker
+    thread …". The failure message lists the waits MySQL did report, and their requesting thread is
+    exactly the real worker id. So the correlation is enforced, and the recorded id matches the
+    thread MySQL sees waiting.
+- Cleanup, also on failure: the writer is rolled back if still open, the worker thread is awaited
+  (MySQL's lock wait timeout is the last resort), and both EntityManagers are closed. If a worker
+  were still running, its test rows are kept rather than deleted under it. After all runs,
+  including the failing ones above, no test rows and no open InnoDB transactions were left.
 - Not covered: a role change made at the same time as the request (only the sequential case is
   tested), and more than two simultaneous requests for these rules. Section 3 covers that only for
   copies and limits, at an earlier commit.
@@ -232,6 +252,20 @@ What these tests establish, and what they do not:
 Lock order used everywhere: member row → loan row → book row. Fine creation locks the member.
 Reserving locks the member, then the book. Promoting or expiring reservations locks the book
 (in id order).
+
+### Open point: fine amount (not final)
+
+The code and the tests use **10 RMB per overdue day, no maximum** (`FineService.FINE_PER_DAY`;
+e2e case 45 expects 50 RMB for 5 days late). This value comes from the Requirements Document in
+`docs/` (FR-21, page 6, repeated on page 8).
+
+The earlier design draft on `main` (`docs/detailed-design/01-business-rules.md`, FN-01/FN-02)
+proposed **1 MAD per day, at most 50 MAD per loan**. That draft labelled the values as proposals.
+They were replaced by the Requirements Document value in commit `9ec613f`.
+
+This discrepancy is **not resolved**: the supervisor has not confirmed which rule is final. The
+fine tests above verify only the 10 RMB/day rule. If the supervisor chooses the other rule,
+`FINE_PER_DAY`, a cap in `FineService.amountFor`, case 45 and this report must change.
 
 ## 4. Non-functional requirements
 
@@ -261,3 +295,4 @@ Reserving locks the member, then the book. Promoting or expiring reservations lo
 | Role not re-checked inside the borrow/renewal transaction (found in review) | `canBorrow` checked on the locked member (`02ccb0b`) |
 | An expired READY reservation could block borrowing until `expireOld()` ran (found in review) | expired READY reservations no longer keep a copy (`02ccb0b`) |
 | Overlap tests used elapsed time, which did not prove a lock wait (found in review) | they wait for MySQL to report the lock wait, and clean up on failure (`98a0485`) |
+| Overlap tests did not check that the waiting thread was the worker; any error skipped them (found in review) | worker and writer thread ids matched in `data_lock_waits`; skip only for instrumentation errors (`1f081ef`) |

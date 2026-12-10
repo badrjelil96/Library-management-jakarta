@@ -66,6 +66,10 @@ This document lists the rules the system must enforce. Every coding module
 | FN-02 | Maximum fine per loan. | No maximum (none in the Requirements Document) |
 | FN-03 | Only the librarian can mark a fine as **paid**. | – |
 
+> **Open point:** FN-01/FN-02 follow the Requirements Document (FR-21: 10 RMB per overdue day).
+> An earlier draft of this design proposed 1 MAD per day with a 50 MAD maximum. The supervisor
+> has not yet confirmed which rule is final (see `docs/testing/test-report.md`).
+
 ## 6. Reservation rules (module: Fines & Reservations – Member 4)
 
 | ID | Rule | Proposed value |
