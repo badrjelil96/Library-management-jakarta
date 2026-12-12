@@ -1,16 +1,11 @@
-# Compiled class file
+
+# Compiled Java files
 *.class
 
-# Log file
+# Log files
 *.log
 
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
+# Java archives and packages
 *.jar
 *.war
 *.nar
@@ -19,12 +14,32 @@
 *.tar.gz
 *.rar
 
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
+# JVM crash logs
 hs_err_pid*
 replay_pid*
-.smarttomcat/
+
+# Maven build output
 target/
 
-# IDE settings (personal, IntelliJ rebuilds them from pom.xml)
+# Tomcat and SmartTomcat
+.smarttomcat/
+
+# IntelliJ IDEA
 .idea/
 *.iml
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.local
+application-local.properties
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Operating system files
+.DS_Store
+Thumbs.db
