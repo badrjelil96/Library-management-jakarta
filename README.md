@@ -31,14 +31,15 @@ for the first member in the queue.
 2. **Build**: `mvn package` → `target/library-management-jakarta-1.0.war`
 3. **Deploy** on Tomcat 10.1 as `library.war`, with the environment variables
    `DB_USER` and `DB_PASSWORD` set for the Tomcat process (no password is stored in the code).
+   In IntelliJ you can use VM options instead: `-DDB_USER=library_user -DDB_PASSWORD=<password>`.
 4. **First start**: open `http://localhost:8080/library/setup` and choose the admin password.
    The page closes itself after that. Log in as `admin`, then add librarians and teachers
-   in **Members**; students can also create their own account on the login page.
+   in **Users**; students can also create their own account on the login page.
 
 ## Project structure
 
 ```
-database/        library_db.sql (full schema), older per-module scripts
+database/        library_db.sql (full schema, the only script)
 docs/            requirements, system design, detailed design, test report
 src/main/java/edu/library/
   model/         JPA entities (User, Book, BorrowRecord, Fine, Reservation)

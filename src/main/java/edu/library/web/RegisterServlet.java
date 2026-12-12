@@ -35,7 +35,6 @@ public class RegisterServlet extends HttpServlet {
         String u = t(req.getParameter("username"));
         String n = t(req.getParameter("fullName"));
         String e = t(req.getParameter("email"));
-        String role = t(req.getParameter("role")).toUpperCase();
         String p = req.getParameter("password");
         String c = req.getParameter("confirm");
 
@@ -45,8 +44,6 @@ public class RegisterServlet extends HttpServlet {
             err = "Username: 3–30 letters, digits, dot, dash or underscore.";
         } else if (UserRules.checkDetails(n, e) != null) {
             err = UserRules.checkDetails(n, e);
-        } else if (!"STUDENT".equals(role) && !"TEACHER".equals(role)) {
-            err = "Please select Student or Teacher.";
         } else if (p == null || p.length() < 8) {
             err = "Password must be at least 8 characters.";
         } else if (!p.equals(c)) {
@@ -57,7 +54,8 @@ public class RegisterServlet extends HttpServlet {
 
         if (err == null) {
             try {
-                dao.create(u, PasswordUtil.hash(p), n, e, role);
+                // AC-01: always a STUDENT; the admin creates teachers and staff.
+                dao.create(u, PasswordUtil.hash(p), n, e, "STUDENT");
                 resp.sendRedirect(req.getContextPath() + "/login?registered=1");
                 return;
 
@@ -77,7 +75,6 @@ public class RegisterServlet extends HttpServlet {
         req.setAttribute("fu", u);
         req.setAttribute("fn", n);
         req.setAttribute("fe", e);
-        req.setAttribute("fr", role);
 
         doGet(req, resp);
     }

@@ -57,6 +57,7 @@ check "FR-06 edit stored" "$(sql "SELECT email FROM users WHERE username='teache
 check "FR-06 edit refuses a bad email" "$(post $A /admin/users "csrf=$(csrf)&action=edit&id=$(uid teacher1)&fullName=Test+Teacher&email=not-an-email")" "Email is not valid"
 check "FR-01 student registers" "$(curl -s -L "$B/register" --data-urlencode username=student1 --data-urlencode 'fullName=Test Student' --data-urlencode email=s1@example.test --data-urlencode "password=$PW" --data-urlencode "confirm=$PW")" "Account created"
 check "FR-01 registered as STUDENT" "$(sql "SELECT role FROM users WHERE username='student1'")" "^STUDENT$"
+check "AC-01 asking for TEACHER at registration still gives STUDENT" "$(curl -s -o /dev/null "$B/register" --data "username=sneaky1&fullName=Sneaky+One&role=TEACHER&password=$PW&confirm=$PW"; sql "SELECT role FROM users WHERE username='sneaky1'")" "^STUDENT$"
 check "FR-01 short password refused" "$(curl -s "$B/register" --data 'username=bad1&fullName=Bob+Short&password=short&confirm=short')" "at least 8 characters"
 login $S student1; login $S2 student2; login $T teacher1; login $L librarian1
 check "FR-05 student cannot open members (403)" "$(code $S /admin/users)" "403"

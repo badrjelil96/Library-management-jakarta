@@ -9,8 +9,6 @@
 <%
   String ctx = request.getContextPath();
   String err = (String) request.getAttribute("error");
-  String selectedRole = (String) request.getAttribute("fr");
-  if (selectedRole == null) selectedRole = "STUDENT";
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -38,7 +36,7 @@
     .glass h1 { margin-top: 0; margin-bottom: 6px; }
     .field { margin-bottom: 10px; }
     .field label { display: block; margin-bottom: 4px; }
-    .field input, .field select {
+    .field input {
       box-sizing: border-box;
       width: 100%;
     }
@@ -49,7 +47,7 @@
   <div class="glass">
     <h1>Create account</h1>
     <p style="color:#d6dcff;margin:0 0 12px">
-      Join the library as a student or teacher
+      Student account. Teachers get theirs from the library admin.
     </p>
 
     <% if (err != null) { %>
@@ -76,18 +74,6 @@
         <label>Email (optional)</label>
         <input type="email" name="email"
                value="<%= esc((String) request.getAttribute("fe")) %>">
-      </div>
-
-      <div class="field">
-        <label>Account type</label>
-        <select name="role" required>
-          <option value="STUDENT" <%= "STUDENT".equals(selectedRole) ? "selected" : "" %>>
-            Student
-          </option>
-          <option value="TEACHER" <%= "TEACHER".equals(selectedRole) ? "selected" : "" %>>
-            Teacher
-          </option>
-        </select>
       </div>
 
       <div class="field">

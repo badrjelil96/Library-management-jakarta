@@ -199,7 +199,7 @@ Where the check is made (always on the server, NFR-03):
 | Cross-site scripting | all user text escaped (`<c:out>`, `esc()` in JSP, `h()` in JS) | views, `assets/js` |
 | Formula injection in the CSV export | cells starting with `= + - @` are prefixed | `ExportServlet` |
 | Known default password | none: the admin password is chosen once on `/setup`; the page then answers 404 | `SetupServlet` |
-| Database password in the code | read from the environment (`DB_USER`, `DB_PASSWORD`) | `JPAUtil` |
+| Database password in the code | read from the environment variables `DB_USER`, `DB_PASSWORD` (or VM options with the same names) | `JPAUtil` |
 | Bot registrations | hidden "honeypot" field on the register form | `RegisterServlet` |
 | Wrong text encoding | requests read as UTF-8 before any parameter; pages declare UTF-8 | `AuthFilter`, JSP headers |
 
