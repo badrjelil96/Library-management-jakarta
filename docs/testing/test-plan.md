@@ -91,7 +91,7 @@ Test names are those printed by the scripts (`PASS  <name>`) and the JUnit metho
 
 | ID | Requirement | Tests |
 |---|---|---|
-| FR-01 | Register an account | e2e: "FR-01 student registers", "FR-01 registered as STUDENT", "FR-01 short password refused"; unit: `nameAndEmailRules`, `usernameRule` |
+| FR-01 | Register an account | e2e: "FR-01 student registers", "FR-01 registered as STUDENT", "AC-01 asking for TEACHER at registration still gives STUDENT", "FR-01 short password refused"; unit: `nameAndEmailRules`, `usernameRule` |
 | FR-02 | Log in and log out | e2e: "FR-02 wrong password refused", "FR-02 admin logged in", "login without a session cookie works (no 500)", "lockout after 5 wrong passwords", "GET /logout only asks, it does not log out", "after logout -> /login" |
 | FR-03 | Passwords hashed | e2e: "FR-03 password stored hashed"; unit: `passwordIsStoredHashedAndSalted`, `unusableStoredValuesNeverMatch` |
 | FR-04 | Three roles | unit: `onlyMembersBorrowAndOnlyStaffManage`; e2e: the FR-06 cases create each role |
